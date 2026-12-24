@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FileArchive, File as FileIcon, FileText, Film, Image as ImageIcon, Music, Play, type LucideIcon } from 'lucide-react';
 import { formatByMime } from '@/lib/storage/formats';
+import { thumbnailUrls } from '@/lib/files/thumbnail';
 import type { FileItem } from '@/lib/files/types';
 import { cn } from '@/lib/utils';
 
@@ -22,13 +23,30 @@ export function MimeIcon({ mime, className }: { mime: string; className?: string
   return <Icon aria-hidden className={cn('size-5', color, className)} />;
 }
 
-/** Cloudinary puede servir una versión reducida; si falla se usa la original. */
-function smallImageUrls(url: string, size: number): string[] {
-  const small = url.replace(
-    /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)/,
-    `$1c_limit,w_${size},h_${size},f_auto,q_auto/`
+/** Fotograma leído del propio video, para proveedores que no lo generan. Se pide al acercarse a la pantalla. */
+function VideoFrame({ url, onError, className }: { url: string; onError: () => void; className: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && setNear(true), { rootMargin: '200px' });
+    observer.observe(video.current!);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <video
+      ref={video}
+      src={near ? `${url}#t=1` : undefined}
+      preload="metadata"
+      muted
+      playsInline
+      tabIndex={-1}
+      aria-hidden
+      onError={onError}
+      // Un video sin imagen (solo sonido) o que el navegador no sabe leer
+      onLoadedMetadata={(e) => !e.currentTarget.videoWidth && onError()}
+      className={className}
+    />
   );
-  return small === url ? [url] : [small, url];
 }
 
 const RECENT_MS = 60 * 60 * 1000;
@@ -44,41 +62,40 @@ interface FileThumbnailProps {
 export function FileThumbnail({ file, size, fit = 'cover', className, iconClassName }: FileThumbnailProps) {
   const [failures, setFailures] = useState(0);
   const isVideo = file.type_file.startsWith('video/');
-  const sources = file.type_file.startsWith('image/')
-    ? smallImageUrls(file.url_file, size)
-    : file.thumbnail_vimeo_file
-      ? [file.thumbnail_vimeo_file]
-      : [];
+  const sources = thumbnailUrls(file, size);
   const src = sources[failures];
+  const fromVideo = isVideo && file.name_folder_file !== 'Vimeo' && failures === sources.length;
+  const failed = () => setFailures((n) => Math.max(n, failures + 1));
+  const mediaClass = cn('size-full', fit === 'cover' ? 'object-cover' : 'object-contain');
 
   return (
     <span className={cn('relative flex items-center justify-center overflow-hidden bg-muted', className)}>
       {src ? (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element -- next/image tiene coste por uso en Vercel */}
-          <img
-            key={src}
-            src={src}
-            alt=""
-            width={size}
-            height={size}
-            loading="lazy"
-            decoding="async"
-            // El fallo puede ocurrir antes de que React esté activo
-            ref={(img) => {
-              if (img?.complete && img.naturalWidth === 0) setFailures((n) => Math.max(n, failures + 1));
-            }}
-            onError={() => setFailures((n) => Math.max(n, failures + 1))}
-            className={cn('size-full', fit === 'cover' ? 'object-cover' : 'object-contain')}
-          />
-          {isVideo && (
-            <span className="absolute flex size-1/2 max-h-10 max-w-10 items-center justify-center rounded-full bg-black/60 text-white">
-              <Play aria-hidden className="size-1/2 fill-current" />
-            </span>
-          )}
-        </>
+        // eslint-disable-next-line @next/next/no-img-element -- next/image tiene coste por uso en Vercel
+        <img
+          key={src}
+          src={src}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          // El fallo puede ocurrir antes de que React esté activo
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth === 0) failed();
+          }}
+          onError={failed}
+          className={mediaClass}
+        />
+      ) : fromVideo ? (
+        <VideoFrame url={file.url_file} onError={failed} className={mediaClass} />
       ) : (
         <MimeIcon mime={file.type_file} className={iconClassName} />
+      )}
+      {isVideo && (src || fromVideo) && (
+        <span className="absolute flex size-1/2 max-h-10 max-w-10 items-center justify-center rounded-full bg-black/60 text-white">
+          <Play aria-hidden className="size-1/2 fill-current" />
+        </span>
       )}
     </span>
   );
