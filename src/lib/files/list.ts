@@ -3,6 +3,7 @@ import { Prisma, type File as FileModel } from '@prisma/client';
 import { z } from 'zod';
 import { db, withRetry } from '@/lib/db';
 import { FORMATS } from '@/lib/storage/formats';
+import { COLUMNS, SIZE } from './sql';
 import { hasFilters, type FilesQuery, type SortKey } from './query';
 
 export const PAGE_SIZE = 24;
@@ -10,11 +11,8 @@ export const MAX_PAGE_SIZE = 100;
 
 export class InvalidCursorError extends Error {}
 
-// Con columnas explícitas, añadir otras no rompe las consultas ya preparadas
-const COLUMNS = Prisma.raw(Object.values(Prisma.FileScalarFieldEnum).join(', '));
-const DATE = Prisma.sql`COALESCE(date_updated_file, date_created_file)`;
+const DATE = Prisma.sql`COALESCE(date_updated_file, date_created_file, 'epoch')::timestamp`;
 const NAME = Prisma.sql`name_file COLLATE "es-x-icu"`;
-const SIZE = Prisma.sql`size_file`;
 
 const dateKey = z.string().regex(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?$/);
 const sizeKey = z.string().regex(/^\d{1,10}$/);

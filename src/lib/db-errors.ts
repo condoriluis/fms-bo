@@ -26,6 +26,9 @@ export function getDbErrorCode(error: unknown): string {
   return BY_MESSAGE.find(([pattern]) => pattern.test(message ?? ""))?.[1] ?? name ?? "UNKNOWN"
 }
 
+/** El fallo es de conexión o de configuración de la base de datos, no de la aplicación. */
+export const isConnectionCode = (code: string) => /^P1\d{3}|^P2024|^(TENANT_NOT_FOUND|TOO_MANY_CONNECTIONS)$/.test(code)
+
 function isTransient(error: unknown) {
   const code = getDbErrorCode(error)
   return TRANSIENT.has(code) || code === "TOO_MANY_CONNECTIONS"

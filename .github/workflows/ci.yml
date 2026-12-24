@@ -30,8 +30,13 @@ jobs:
       - run: npm audit --omit=dev --audit-level=critical
 
   e2e:
+    name: e2e${{ matrix.legacy && ' (tipos de producción)' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        legacy: [false, true]
     services:
       postgres:
         image: postgres:16
@@ -55,11 +60,13 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx prisma migrate deploy
+      - if: matrix.legacy
+        run: npx prisma db execute --file tests/e2e/legacy-schema.sql --schema prisma/schema.prisma
       - run: npm run build
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.legacy && 'legacy' || 'base' }}
           path: test-results
           retention-days: 7

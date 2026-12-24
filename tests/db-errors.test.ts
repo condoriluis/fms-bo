@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PrismaClient } from '@prisma/client';
-import { getDbErrorCode, withRetry } from '../src/lib/db-errors';
+import { getDbErrorCode, isConnectionCode, withRetry } from '../src/lib/db-errors';
 
 test('un fallo de conexión real de Prisma se reconoce y se reintenta', async () => {
   const db = new PrismaClient({ datasourceUrl: 'postgresql://x@127.0.0.1:1/x', log: [] });
@@ -21,4 +21,9 @@ test('códigos de error sin datos de la conexión', () => {
   assert.equal(getDbErrorCode(new Error('FATAL: Tenant or user not found')), 'TENANT_NOT_FOUND');
   assert.equal(getDbErrorCode({ code: 'P2010', meta: { code: '42P01' } }), 'P2010-42P01');
   assert.equal(getDbErrorCode(new Error('Authentication failed for postgres@host')), 'P1000');
+});
+
+test('un fallo de la aplicación no se presenta como falta de conexión', () => {
+  assert.ok(isConnectionCode(getDbErrorCode(new Error("Can't reach database server at x"))));
+  assert.ok(!isConnectionCode(getDbErrorCode(new TypeError('Do not know how to serialize a BigInt'))));
 });

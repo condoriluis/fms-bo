@@ -43,6 +43,7 @@ En producción se aplican solas: el build de Vercel ejecuta `scripts/migrate-on-
 - La primera vez comprueba que las tablas existentes tienen la estructura esperada (tablas y columnas).
 - Si hay diferencias, no puede conectar o la migración falla, el despliegue se cancela y sigue publicada la versión anterior. El log del build lo indica con `[migraciones]` y el motivo.
 - Los despliegues de prueba (Preview) no modifican la base de datos.
+- La base de producción es anterior a las migraciones y tiene otros tipos (`files.id_file` es `BIGINT`; `size_file` e `id_mailchimp`, texto). En `$queryRaw` usa `src/lib/files/sql.ts`. El CI repite las pruebas con esos tipos (`tests/e2e/legacy-schema.sql`).
 - Cada migración debe ser compatible con la versión ya publicada, que sigue funcionando mientras se aplica.
 
 No usar `prisma db push` ni `prisma migrate reset` en producción.
