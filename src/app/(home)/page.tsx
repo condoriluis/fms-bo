@@ -1,5 +1,6 @@
 import { FilesClient } from "./FilesClient"
 import { getFiles, type FileRecord } from "@/lib/file-service"
+import { getAvailableProviders } from "@/lib/storage/providers"
 import { DbUnavailable } from "@/components/ui/db-unavailable"
 import { DbErrorToast } from "@/components/ui/db-error-toast"
 
@@ -25,5 +26,5 @@ export default async function HomePage() {
     )
   }
 
-  return <FilesClient initialFiles={initialFiles} />
+  return <FilesClient initialFiles={initialFiles} uploadFolders={getAvailableProviders()} />
 }

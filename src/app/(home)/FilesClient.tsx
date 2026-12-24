@@ -11,14 +11,22 @@ import { FileTable } from "./components/FileTable"
 import { FileGrid } from "./components/FileGrid"
 import { FilePreviewDialog } from "./components/FilePreviewDialog"
 import { getFileIcon, isImageFile } from "./utils/fileIcons"
+import { formatDate } from "@/lib/format"
 import { type FileRecord } from "@/lib/file-service"
 import { type UploadFile } from "@/lib/constants/typeFile"
 import { type StorageFolder } from "@/lib/uploads"
 
-export function FilesClient({ initialFiles }: { initialFiles: FileRecord[] }) {
+export function FilesClient({
+  initialFiles,
+  uploadFolders,
+}: {
+  initialFiles: FileRecord[]
+  uploadFolders: StorageFolder[]
+}) {
   const { data: session } = useSession()
   const user = session?.user
   const isAdmin = user?.role === "ADMIN"
+  const canUpload = isAdmin && uploadFolders.length > 0
 
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
   const [previewFile, setPreviewFile] = useState<UploadFile | null>(null)
@@ -41,9 +49,10 @@ export function FilesClient({ initialFiles }: { initialFiles: FileRecord[] }) {
       })
 
       if (!res.ok) throw new Error('Error actualizando nombre')
+      const { date_updated_file } = await res.json()
 
       setFiles(prev =>
-        prev.map(f => f.id_file === file.id_file ? { ...f, __originalName: newName } : f)
+        prev.map(f => f.id_file === file.id_file ? { ...f, __originalName: newName, date_updated_file } : f)
       )
 
       toast.success('Nombre actualizado correctamente')
@@ -107,7 +116,7 @@ export function FilesClient({ initialFiles }: { initialFiles: FileRecord[] }) {
     combinedFiles, displayedFiles,
     handleCopy, handleAddFiles, handleFileChange, handleUpload, handleDelete,
     setSelectedFiles, setFiles,
-  } = useFilesPage(initialFiles)
+  } = useFilesPage(initialFiles, uploadFolders)
 
   const handleUploadWithCheck = () => {
     if (!isAdmin) {
@@ -143,7 +152,7 @@ export function FilesClient({ initialFiles }: { initialFiles: FileRecord[] }) {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {isAdmin && (
+              {canUpload && (
                 <Button
                   className="bg-green-600 hover:bg-green-700 dark:bg-green-50 dark:hover:bg-green-600 dark:hover:text-white"
                   onClick={handleAddFilesWithCheck}
@@ -151,7 +160,7 @@ export function FilesClient({ initialFiles }: { initialFiles: FileRecord[] }) {
                   <Plus className="w-4 h-4 mr-2" /> Add Files
                 </Button>
               )}
-              {isAdmin && (
+              {canUpload && (
                 <Button
                   className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-800 dark:hover:text-white"
                   onClick={handleUploadWithCheck}
@@ -183,7 +192,7 @@ export function FilesClient({ initialFiles }: { initialFiles: FileRecord[] }) {
                     }
                     className="flex flex-wrap gap-2 sm:gap-4"
                   >
-                    {folderList.map(f => (
+                    {uploadFolders.map(f => (
                       <Tooltip key={f}>
                         <TooltipTrigger asChild>
                           <label className="flex items-center gap-1 cursor-pointer">
@@ -299,7 +308,13 @@ export function FilesClient({ initialFiles }: { initialFiles: FileRecord[] }) {
             </div>
           </div>
 
-          {isAdmin && (
+          {isAdmin && !canUpload && (
+            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+              No hay ningún almacenamiento configurado. Añade las credenciales de un proveedor para poder subir archivos.
+            </p>
+          )}
+
+          {canUpload && (
             <div
               className={`border-2 border-dashed rounded-lg p-10 text-center ${isDragging ? 'border-blue-500 bg-blue-500 hover:border-blue-400 hover:bg-blue-50 dark:hover:border-blue-400 dark:hover:bg-blue-900' : 'border-gray-300 bg-white dark:bg-neutral-900'}`}
               onDragOver={(e) => {
@@ -371,7 +386,7 @@ export function FilesClient({ initialFiles }: { initialFiles: FileRecord[] }) {
                         <Badge variant="secondary" className="h-5 px-1.5">{file.extension_file}</Badge>
                         <span>{file.size_file_display}</span>
                         <span>•</span>
-                        <span>{new Date(file.date_updated_file).toLocaleDateString()}</span>
+                        <span>{formatDate(file.date_updated_file)}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge variant="outline" className="text-xs">{file.name_folder_file}</Badge>
@@ -476,7 +491,7 @@ export function FilesClient({ initialFiles }: { initialFiles: FileRecord[] }) {
             {viewMode === 'list' ? (
               <FileTable
                 displayedFiles={displayedFiles}
-                user={user}
+                canEdit={isAdmin}
                 setFiles={setFiles}
                 handleUpdateFileName={handleUpdateFileName}
                 uploading={uploading}
@@ -487,7 +502,7 @@ export function FilesClient({ initialFiles }: { initialFiles: FileRecord[] }) {
             ) : (
               <FileGrid
                 displayedFiles={displayedFiles}
-                user={user}
+                canEdit={isAdmin}
                 setFiles={setFiles}
                 handleUpdateFileName={handleUpdateFileName}
                 uploading={uploading}

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { FileService } from "./FileService"
-import { auth } from "@/lib/auth"
+import { requireUser } from "@/lib/auth-guard"
 
 function isValidFileId(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0
@@ -18,11 +18,8 @@ export async function GET() {
 
 // POST: crear archivo (solo admin)
 export async function POST(req: Request) {
-  const session = await auth()
-  
-  if (!session?.user || session.user.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 })
-  }
+  const guard = await requireUser('ADMIN')
+  if (!guard.ok) return guard.response
 
   const body = await req.json()
   if (!body.name_file || !body.name_folder_file || !body.extension_file || !body.type_file || typeof body.size_file !== "number" || body.size_file < 0 || !body.url_file) {
@@ -49,40 +46,17 @@ export async function POST(req: Request) {
 
 // PATCH: actualizar nombre archivo (solo admin)
 export async function PATCH(req: Request) {
-  const session = await auth()
-  
-  if (!session?.user || session.user.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 })
-  }
+  const guard = await requireUser('ADMIN')
+  if (!guard.ok) return guard.response
 
   const { id_file, name_file } = await req.json()
   const numId = Number(id_file)
   if (!isValidFileId(numId) || typeof name_file !== "string" || !name_file.trim()) return NextResponse.json({ error: "Datos inválidos" }, { status: 400 })
 
   try {
-    await FileService.updateFileName(numId, name_file.trim())
-    return NextResponse.json({ ok: true })
+    const date_updated_file = await FileService.updateFileName(numId, name_file.trim())
+    return NextResponse.json({ ok: true, date_updated_file })
   } catch {
     return NextResponse.json({ error: "Error al actualizar" }, { status: 500 })
-  }
-}
-
-// DELETE: eliminar archivo (solo admin)
-export async function DELETE(req: Request) {
-  const session = await auth()
-  
-  if (!session?.user || session.user.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 })
-  }
-
-  const { id_file } = await req.json()
-  const numId = Number(id_file)
-  if (!isValidFileId(numId)) return NextResponse.json({ error: "ID de archivo inválido" }, { status: 400 })
-
-  try {
-    await FileService.deleteFile(numId)
-    return NextResponse.json({ ok: true })
-  } catch {
-    return NextResponse.json({ error: "Error al eliminar archivo" }, { status: 500 })
   }
 }

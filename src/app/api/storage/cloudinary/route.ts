@@ -1,25 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { v2 as cloudinary } from 'cloudinary';
-import { auth } from '@/lib/auth';
-
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+import { requireUser } from '@/lib/auth-guard';
 
 // POST: firma los parámetros para que el navegador suba directo a Cloudinary
 // (las functions de Vercel tienen límite de 4.5MB en el body, el archivo no debe pasar por aquí)
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth();
-
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: 'Debe iniciar sesión para subir archivos' },
-        { status: 401 }
-      );
-    }
+    const guard = await requireUser('ADMIN');
+    if (!guard.ok) return guard.response;
 
     const apiKey = process.env.CLOUDINARY_API_KEY;
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
@@ -60,35 +48,5 @@ export async function POST(req: NextRequest) {
     });
   } catch {
     return NextResponse.json({ error: 'Signature failed' }, { status: 500 });
-  }
-}
-
-export async function DELETE(req: NextRequest) {
-  try {
-    const session = await auth();
-
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: 'Debe iniciar sesión para eliminar archivos' },
-        { status: 401 }
-      );
-    }
-
-    const { fileUrl } = await req.json();
-    if (!fileUrl) return NextResponse.json({ error: 'No fileUrl provided' }, { status: 400 });
-
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    if (!apiKey) return NextResponse.json({ error: 'Falta la API KEY de Cloudinary' }, { status: 400 });
-
-    const urlParts = fileUrl.split('/');
-    const fileNameWithExt = urlParts[urlParts.length - 1];
-    const folderName = urlParts[urlParts.length - 2];
-    const publicId = `${folderName}/${fileNameWithExt.split('.')[0]}`;
-
-    await cloudinary.uploader.destroy(publicId);
-
-    return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ error: 'Delete failed' }, { status: 500 });
   }
 }

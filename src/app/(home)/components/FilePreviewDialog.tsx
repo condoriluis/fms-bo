@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { getFileIcon, isImageFile } from "../utils/fileIcons"
 import { Download, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui"
+import { formatDate } from "@/lib/format"
 import type { UploadFile } from "@/lib/constants/typeFile"
 
 interface FilePreviewDialogProps {
@@ -121,7 +122,7 @@ export function FilePreviewDialog({ file, open, onOpenChange }: FilePreviewDialo
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="font-mono">{file.size_file_display}</span>
             <span>·</span>
-            <span>{new Date(file.date_updated_file).toLocaleDateString()}</span>
+            <span>{formatDate(file.date_updated_file)}</span>
           </div>
           <div className="flex items-center gap-2">
             {file.url_file && (

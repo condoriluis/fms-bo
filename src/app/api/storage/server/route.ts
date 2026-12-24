@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { auth } from '@/lib/auth';
+import { requireUser } from '@/lib/auth-guard';
+import { isServerStorageEnabled } from '@/lib/storage/providers';
 
 function sanitizeFileName(name: string) {
   return name
@@ -14,12 +15,13 @@ function sanitizeFileName(name: string) {
 export async function POST(req: NextRequest) {
   try {
 
-    const session = await auth();
+    const guard = await requireUser('ADMIN');
+    if (!guard.ok) return guard.response;
 
-    if (!session?.user) {
+    if (!isServerStorageEnabled()) {
       return NextResponse.json(
-        { error: 'Debe iniciar sesión para subir archivos' },
-        { status: 401 }
+        { error: 'El almacenamiento en el servidor no está habilitado' },
+        { status: 404 }
       );
     }
 
@@ -63,37 +65,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ url });
   } catch {
     return NextResponse.json({ error: 'Error al subir el archivo' }, { status: 500 });
-  }
-}
-
-// ================= DELETE =================
-export async function DELETE(req: NextRequest) {
-  try {
-
-    const session = await auth();
-
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: 'Debe iniciar sesión para eliminar archivos' },
-        { status: 401 }
-      );
-    }
-
-    const { fileUrl } = await req.json();
-
-    if (!fileUrl) {
-      return NextResponse.json({ error: 'No se proporcionó fileUrl' }, { status: 400 });
-    }
-
-    const fileName = path.basename(fileUrl);
-    const filePath = path.join(process.cwd(), 'public', 'assets', 'images', fileName);
-
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
-    }
-
-    return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ error: 'Error al eliminar el archivo' }, { status: 500 });
   }
 }

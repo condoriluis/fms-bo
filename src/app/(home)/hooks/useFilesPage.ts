@@ -6,7 +6,7 @@ import { UploadFile } from '@/lib/constants/typeFile';
 import { type FileRecord } from '@/lib/file-service';
 import { uploadToStorage, type StorageFolder } from '@/lib/uploads';
 
-export function useFilesPage(initialFiles: FileRecord[] = []) {
+export function useFilesPage(initialFiles: FileRecord[], uploadFolders: StorageFolder[]) {
   const formatBytes = (bytes: number) => {
     if (!bytes) return '0 MB';
     const mb = bytes / (1024 * 1024);
@@ -24,7 +24,7 @@ export function useFilesPage(initialFiles: FileRecord[] = []) {
     url_file: f.url_file ?? '',
     thumbnail_vimeo_file: f.thumbnail_vimeo_file ?? null,
     id_mailchimp: f.id_mailchimp ?? undefined,
-    date_updated_file: f.date_updated_file ?? new Date(),
+    date_updated_file: f.date_updated_file ?? f.date_created_file,
 
     __originalName: f.name_file ?? '',
     preview: f.url_file ?? '',
@@ -36,7 +36,7 @@ export function useFilesPage(initialFiles: FileRecord[] = []) {
 
   const [selectedFiles, setSelectedFiles] = useState<UploadFile[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [folder, setFolder] = useState<StorageFolder>('Server');
+  const [folder, setFolder] = useState<StorageFolder>(uploadFolders[0] ?? 'Cloudinary');
   const [filterBy, setFilterBy] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [, setChoosingFolder] = useState(false);
@@ -272,40 +272,18 @@ export function useFilesPage(initialFiles: FileRecord[] = []) {
 
   const handleDelete = async (file: UploadFile) => {
     try {
-      let endpoint = '';
-      switch (file.name_folder_file) {
-        case 'Server': endpoint = '/api/storage/server'; break;
-        case 'AWS S3': endpoint = '/api/storage/s3'; break;
-        case 'Cloudinary': endpoint = '/api/storage/cloudinary'; break;
-        case 'Mailchimp': endpoint = '/api/storage/mailchimp'; break;
-        case 'Vimeo': endpoint = '/api/storage/vimeo'; break;
-      }
-
-      const storageResponse = await fetch(endpoint, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fileUrl: file.url_file, idMailchimp: file.id_mailchimp }),
-      });
-      if (!storageResponse.ok) {
-        const error = await storageResponse.json().catch(() => null);
-        throw new Error(error?.error || 'No se pudo eliminar el archivo del almacenamiento');
-      }
-
-      const deleteResponse = await fetch(`/api/archivos`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id_file: file.id_file }),
-      });
-      if (!deleteResponse.ok) {
-        const error = await deleteResponse.json().catch(() => null);
-        throw new Error(error?.error || 'No se pudo eliminar el registro del archivo');
+      const res = await fetch(`/api/archivos/${file.id_file}`, { method: 'DELETE' });
+      // 404: otra persona ya lo eliminó, así que también se quita de la lista
+      if (!res.ok && res.status !== 404) {
+        const error = await res.json().catch(() => null);
+        throw new Error(error?.error || 'No se pudo eliminar el archivo');
       }
 
       setFiles(prev => prev.filter(f => f.id_file !== file.id_file));
       toast.success('Archivo eliminado correctamente');
 
-    } catch {
-      toast.error('Error eliminando archivo');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Error eliminando archivo');
     }
   };
 

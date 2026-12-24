@@ -3,11 +3,12 @@ import { Copy, Trash } from 'lucide-react';
 import { Button, Input, Badge, Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui';
 import { getFileIcon, isImageFile } from '../utils/fileIcons';
 import { FilePreviewDialog } from './FilePreviewDialog';
+import { formatDate } from '@/lib/format';
 import type { UploadFile } from '@/lib/constants/typeFile';
 
 interface FileGridProps {
     displayedFiles: UploadFile[];
-    user?: { role?: string | null };
+    canEdit: boolean;
     setFiles: React.Dispatch<React.SetStateAction<UploadFile[]>>;
     handleUpdateFileName: (file: UploadFile, newName: string) => void;
     uploading: boolean;
@@ -18,7 +19,7 @@ interface FileGridProps {
 
 export function FileGrid({
     displayedFiles,
-    user,
+    canEdit,
     setFiles,
     handleUpdateFileName,
     uploading,
@@ -108,9 +109,9 @@ export function FileGrid({
                             <div className="flex gap-1">
                                 <Input
                                     value={file.name_file}
-                                    readOnly={!user || (file.selected && !file.url_file)}
+                                    readOnly={!canEdit || (file.selected && !file.url_file)}
                                     onChange={(e) => {
-                                        if (!user) return;
+                                        if (!canEdit) return;
                                         const newName = e.target.value;
                                         setFiles((prev) =>
                                             prev.map((f) => (f.id_file === file.id_file ? { ...f, name_file: newName } : f))
@@ -126,7 +127,7 @@ export function FileGrid({
 
                             <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
                                 <span>{file.size_file_display}</span>
-                                <span>{new Date(file.date_updated_file).toLocaleDateString()}</span>
+                                <span>{formatDate(file.date_updated_file)}</span>
                             </div>
 
                             <div className="mt-auto pt-2 flex items-center justify-between border-t px-1">
@@ -145,7 +146,7 @@ export function FileGrid({
                                             X Clear
                                         </Button>
                                     )
-                                ) : user ? (
+                                ) : canEdit ? (
                                     <Dialog>
                                         <DialogTrigger asChild>
                                             <Button variant="secondary" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive cursor-pointer">
