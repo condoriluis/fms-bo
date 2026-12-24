@@ -1,7 +1,9 @@
 import 'server-only';
+import type { File as FileModel } from '@prisma/client';
 import { db, withRetry } from '@/lib/db';
 import { KINDS } from '@/lib/files/query';
 import { folderLabel } from '@/lib/labels';
+import { COLUMNS, SIZE } from '@/lib/files/sql';
 import { formatByMime } from '@/lib/storage/formats';
 
 export interface StatRow {
@@ -26,9 +28,10 @@ export async function getStats() {
     Promise.all([
       db.$queryRaw<Array<{ folder: string; mime: string; trashed: boolean; count: number; bytes: number }>>`
         SELECT name_folder_file AS folder, type_file AS mime, deleted_at IS NOT NULL AS trashed,
-               count(*)::int AS count, sum(size_file)::float8 AS bytes
+               count(*)::int AS count, sum(${SIZE})::float8 AS bytes
         FROM files GROUP BY 1, 2, 3`,
-      db.file.findMany({ where: { deleted_at: null }, orderBy: [{ size_file: 'desc' }, { id_file: 'asc' }], take: 10 }),
+      db.$queryRaw<FileModel[]>`
+        SELECT ${COLUMNS} FROM files WHERE deleted_at IS NULL ORDER BY ${SIZE} DESC, files.id_file LIMIT 10`,
       db.file.count({
         where: { deleted_at: null, date_created_file: { gte: new Date(Date.now() - 30 * 24 * 60 * 60_000) } },
       }),
