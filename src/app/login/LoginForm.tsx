@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useForm } from 'react-hook-form';
@@ -57,6 +58,9 @@ export function LoginForm() {
         {isSubmitting && <Loader2 className="animate-spin" />}
         {isSubmitting ? 'Entrando…' : 'Iniciar sesión'}
       </Button>
+      <p className="text-center text-sm">
+        <Link href="/recuperar" className="text-muted-foreground underline underline-offset-4 hover:text-foreground">¿Olvidaste tu contraseña?</Link>
+      </p>
     </form>
   );
 }

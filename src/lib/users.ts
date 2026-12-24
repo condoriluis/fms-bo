@@ -33,3 +33,14 @@ export async function changePassword(id: number, current: string, next: string):
   });
   return count > 0;
 }
+
+/** Contraseña nueva sin conocer la anterior. Devuelve el email, o null si no es un administrador activo. */
+export async function resetAdminPassword(email: string, next: string): Promise<string | null> {
+  const user = await findUserByEmail(email);
+  if (!user?.active || user.role !== 'ADMIN') return null;
+  await db.user.update({
+    where: { id: user.id },
+    data: { password: await bcrypt.hash(next, 10), session_version: { increment: 1 } },
+  });
+  return user.email;
+}

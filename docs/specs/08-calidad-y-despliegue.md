@@ -62,7 +62,9 @@ Activar además la protección de la rama principal en GitHub; sin ella, el CI a
 
 - [ ] Un error de tipos rompe el build.
 
-## CAL-05 · Limpieza — P2 · S
+## ✅ CAL-05 · Limpieza — P2 · S
+
+> Falta subir `eslint-config-next` y validar las variables al arrancar.
 
 | Qué | Motivo |
 |---|---|
@@ -79,7 +81,7 @@ Activar además la protección de la rama principal en GitHub; sin ella, el CI a
 
 - [ ] Todos los scripts de `package.json` funcionan.
 
-## CAL-06 · Metadatos — P2 · S
+## ✅ CAL-06 · Metadatos — P2 · S
 
 - `robots.ts` anuncia un `sitemap.xml` que da 404: quitarlo (la app es interna).
 - `alternates.canonical: '/'` en el layout raíz hace que todas las páginas digan ser la portada: moverlo a la portada.
@@ -98,7 +100,9 @@ La mayoría de rutas usan `catch {}` y descartan la causa: si una subida falla e
 
 - [ ] Todo 500 deja una línea localizable por `requestId`.
 
-## CAL-08 · Documentación — P2 · S
+## ✅ CAL-08 · Documentación — P2 · S
+
+> Falta el archivo `LICENSE`: lo debe añadir el titular.
 
 README:
 - Requisitos (Node 20.9 o superior, PostgreSQL).

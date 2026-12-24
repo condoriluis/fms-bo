@@ -96,7 +96,7 @@ Reiniciar `visibleCount` al cambiar búsqueda, filtro u orden. Texto: "Mostrando
 **Criterios de aceptación**
 - [ ] Test con 0, 512 B, 2 KB, 1,4 MB y 3 GB.
 
-## BUG-08 · Detalles menores — P2 · S
+## ✅ BUG-08 · Detalles menores — P2 · S
 
 - **Numeración inversa** (10, 9, 8…) que cambia al pulsar "Mostrar más": quitar la columna.
 - **Copiar** dice "copiado" aunque falle: esperar la promesa. Sin HTTPS, `navigator.clipboard` no existe.

@@ -9,7 +9,7 @@ const csp = [
   "img-src 'self' blob: data: https:",
   "media-src 'self' blob: https:",
   "frame-src 'self' blob: https:",
-  "connect-src 'self' https://*.amazonaws.com https://api.cloudinary.com https://*.vimeo.com",
+  "connect-src 'self' https://*.amazonaws.com https://*.cloudinary.com https://*.vimeo.com https://*.mailchimp.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -20,14 +20,6 @@ const isProduction = process.env.NODE_ENV === "production";
 
 const config: NextConfig = {
   poweredByHeader: false,
-  images: {
-    localPatterns: [
-      {
-        pathname: "/assets/images/**",
-        search: "",
-      },
-    ],
-  },
   async headers() {
     return [
       {

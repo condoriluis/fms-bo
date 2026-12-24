@@ -31,6 +31,11 @@ export const changePasswordSchema = z
   .object({ current: z.string().min(1, "Escribe tu contraseña actual"), ...passwordFields })
   .refine(samePassword, mismatch)
 
+export const recoverSchema = z
+  .object({ email, setupToken: z.string().min(1, "Escribe el código"), ...passwordFields })
+  .refine(samePassword, mismatch)
+
+export type RecoverInput = z.infer<typeof recoverSchema>
 export type LoginInput = z.infer<typeof loginSchema>
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
 export type RegisterInput = z.infer<typeof registerSchema>

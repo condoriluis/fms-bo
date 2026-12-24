@@ -49,7 +49,7 @@ Descartada por decisión del dueño (24/12/2026): es un gestor de contenido con 
 
 ## ✅ FEAT-04 · Contraseñas
 
-> Implementada sin email: se cambia en `/cuenta`. `users.session_version` cierra las demás sesiones. La recuperación por email queda pendiente de un servicio de correo. `password_reset_tokens` sigue sin usarse.
+> Implementada sin email: se cambia en `/cuenta`. `users.session_version` cierra las demás sesiones. Si se olvida, `/recuperar` pide el email y `SETUP_TOKEN` (mínimo 16 caracteres), sin servicio de correo. `password_reset_tokens` sigue sin usarse.
 
 La tabla `password_reset_tokens` existe pero nadie la usa: hoy, perder la contraseña del admin obliga a tocar la base de datos.
 
@@ -93,7 +93,9 @@ model Tag { id Int @id @default(autoincrement()) name String @unique files File[
 
 - [ ] Un enlace revocado deja de abrir la página. Una URL firmada ya entregada vale hasta caducar (máximo 5 minutos).
 
-## FEAT-07 · Registro de actividad
+## ❌ FEAT-07 · Registro de actividad
+
+> Descartado: con un solo administrador no hay que averiguar quién hizo cada cambio.
 
 - `audit_log (id, user_id, action, file_id, details, created_at)`.
 - Acciones: subir, renombrar, eliminar, restaurar, cambios de usuario, login fallido.
@@ -101,7 +103,9 @@ model Tag { id Int @id @default(autoincrement()) name String @unique files File[
 
 - [ ] Se puede responder "quién borró este archivo y cuándo".
 
-## FEAT-08 · Panel de uso
+## ✅ FEAT-08 · Panel de uso
+
+> Implementado en `/resumen`, con datos de la base de datos. No consulta si los proveedores responden ni su cuota.
 
 - Total de archivos y espacio, por proveedor y por tipo.
 - Los 10 más pesados y las subidas de los últimos 30 días.
@@ -110,7 +114,9 @@ model Tag { id Int @id @default(autoincrement()) name String @unique files File[
 
 - [ ] Las sumas coinciden con el listado.
 
-## FEAT-09 · Copiar en varios formatos
+## ✅ FEAT-09 · Copiar en varios formatos
+
+> Implementado solo HTML, en el menú de cada archivo, para no alargarlo. Sin tamaños de Cloudinary.
 
 Menú: **URL · Markdown · HTML · Incrustar** (Vimeo). En Cloudinary, también tamaños: miniatura, mediano y original. Escapar el nombre al generar HTML y Markdown.
 
@@ -128,7 +134,9 @@ Calcular SHA-256 en el navegador, en un worker y solo hasta 200 MB, y guardarlo 
 
 - [ ] Detecta el mismo contenido con otro nombre.
 
-## FEAT-12 · Atajos
+## ✅ FEAT-12 · Atajos
+
+> `/`, `F2` y `Supr`. No hay atajos de una letra (`U`, `G`): se activan sin querer con el control por voz (WCAG 2.1.4).
 
 `/` buscar · `U` subir · `G` cambiar vista · `F2` renombrar · `Supr` eliminar con confirmación · `?` ver atajos. Inactivos al escribir en un campo.
 

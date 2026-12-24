@@ -5,8 +5,9 @@ import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Loader2, Penci
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui';
 import { fileDate, fullName, type FileItem } from '@/lib/files/types';
 import { formatBytes, formatDateTime } from '@/lib/format';
-import { parseVimeoId } from '@/lib/vimeo';
-import { copyText } from '../utils';
+import { vimeoPlayerUrl } from '@/lib/vimeo';
+import { copyText, downloadFile } from '../utils';
+import { canDownload } from './FileActions';
 import { MimeIcon } from './FileThumbnail';
 import { FolderTag } from './FolderTag';
 
@@ -28,7 +29,7 @@ function Preview({ file, onSize }: { file: FileItem; onSize: (size: string) => v
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const { type_file: mime, url_file: url } = file;
   const name = fullName(file);
-  const vimeoId = parseVimeoId(url);
+  const player = vimeoPlayerUrl(url);
   const failed = () => setState('error');
 
   if (state === 'error') return <Fallback file={file} message="No se pudo cargar la vista previa." />;
@@ -51,12 +52,10 @@ function Preview({ file, onSize }: { file: FileItem; onSize: (size: string) => v
       </>
     );
   }
-  if (vimeoId) {
-    // Los videos no listados llevan un código en el enlace
-    const hash = /vimeo\.com\/\d+\/([0-9a-z]+)/i.exec(url)?.[1];
+  if (player) {
     return (
       <iframe
-        src={`https://player.vimeo.com/video/${vimeoId}${hash ? `?h=${hash}` : ''}`}
+        src={player}
         className="aspect-video max-h-[60vh] w-full"
         allow="autoplay; fullscreen; picture-in-picture"
         allowFullScreen
@@ -150,11 +149,9 @@ export function FilePreviewDialog({ file, items, canEdit, onChange, onClose, onR
                 </Button>
               </>
             )}
-            <Button variant="outline" asChild>
-              <a href={file.url_file} target="_blank" rel="noopener noreferrer" download={fullName(file)}>
-                <Download /> Descargar
-              </a>
-            </Button>
+            {canDownload(file) && (
+              <Button variant="outline" onClick={() => void downloadFile(file)}><Download /> Descargar</Button>
+            )}
             <Button onClick={() => copyText(file.url_file)}><Copy /> Copiar enlace</Button>
           </div>
         </div>

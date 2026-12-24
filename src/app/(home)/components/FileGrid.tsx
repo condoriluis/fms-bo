@@ -1,6 +1,6 @@
 import { fullName, type FileItem } from '@/lib/files/types';
 import { formatBytes } from '@/lib/format';
-import { FileActions, type FileHandlers } from './FileActions';
+import { FileActions, fileKeys, type FileHandlers } from './FileActions';
 import { FileThumbnail, isProcessing } from './FileThumbnail';
 import { FolderTag } from './FolderTag';
 import { SelectFile } from './Selection';
@@ -18,9 +18,7 @@ export function FileGrid({ items, ...handlers }: { items: FileItem[] } & FileHan
             data-file-id={file.id_file}
             aria-label={`Ver ${fullName(file)}`}
             onClick={() => handlers.onPreview(file)}
-            onKeyDown={(e) => {
-              if (e.key === 'F2' && handlers.canEdit) handlers.onRename(file);
-            }}
+            onKeyDown={fileKeys(file, handlers)}
             className="cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
           >
             <FileThumbnail
