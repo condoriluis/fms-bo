@@ -8,14 +8,6 @@ export const authConfig = {
     error: "/login",
   },
   callbacks: {
-    jwt({ token, user }) {
-      if (user) {
-        token.id = user.id
-        token.name = user.name
-        token.role = (user as { role?: string }).role
-      }
-      return token
-    },
     session({ session, token }) {
       if (token && session.user) {
         session.user.id = token.id as string
@@ -25,5 +17,5 @@ export const authConfig = {
       return session
     },
   },
-  session: { strategy: "jwt" },
+  session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 },
 } satisfies NextAuthConfig

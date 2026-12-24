@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Copy, Trash } from 'lucide-react';
-import { Button, Input, Badge, Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui';
+import { Button, Badge, Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui';
 import { getFileIcon, isImageFile } from '../utils/fileIcons';
+import { EditableName } from './EditableName';
+import { RemoveFromQueue, UploadStatus } from './UploadStatus';
 import { FilePreviewDialog } from './FilePreviewDialog';
 import { formatDateTime } from '@/lib/format';
 import type { UploadFile } from '@/lib/constants/typeFile';
@@ -9,10 +11,8 @@ import type { UploadFile } from '@/lib/constants/typeFile';
 interface FileTableProps {
     displayedFiles: UploadFile[];
     canEdit: boolean;
-    setFiles: React.Dispatch<React.SetStateAction<UploadFile[]>>;
-    handleUpdateFileName: (file: UploadFile, newName: string) => void;
-    uploading: boolean;
-    setSelectedFiles: React.Dispatch<React.SetStateAction<UploadFile[]>>;
+    onRename: (file: UploadFile, name: string) => Promise<boolean>;
+    onRemoveQueued: (file: UploadFile) => void;
     handleCopy: (link: string) => void;
     handleDelete: (file: UploadFile) => void;
 }
@@ -20,10 +20,8 @@ interface FileTableProps {
 export function FileTable({
     displayedFiles,
     canEdit,
-    setFiles,
-    handleUpdateFileName,
-    uploading,
-    setSelectedFiles,
+    onRename,
+    onRemoveQueued,
     handleCopy,
     handleDelete
 }: FileTableProps) {
@@ -53,9 +51,9 @@ export function FileTable({
                         </tr>
                     ) : (
                         displayedFiles.map((file, index) => (
-                            <tr key={file.id_file || file.id_temp}>
+                            <tr key={file.id_temp ?? file.id_file}>
                                 <td className="px-4 py-2 text-sm font-mono text-muted-foreground text-center w-10">
-                                    {displayedFiles.length - index}
+                                    {index + 1}
                                 </td>
                                 <td className="px-4 py-2">
                                     <div className="flex items-center gap-3">
@@ -86,24 +84,12 @@ export function FileTable({
                                 </td>
                                 <td className="px-4 py-2">
                                     <div className="flex flex-1 gap-1 min-w-0">
-                                        <Input
-                                            type="text"
-                                            value={file.name_file}
-                                            readOnly={!canEdit || (file.selected && !file.url_file)}
-                                            onChange={(e) => {
-                                                if (!canEdit) return;
-                                                const newName = e.target.value;
-                                                setFiles((prev) =>
-                                                    prev.map((f) => (f.id_file === file.id_file ? { ...f, name_file: newName } : f))
-                                                );
-                                            }}
-                                            onBlur={(e) => {
-                                                const newName = e.target.value.trim();
-                                                handleUpdateFileName(file, newName);
-                                            }}
-                                            className={`flex-1 min-w-0 text-sm md:text-base truncate ${!canEdit ? 'cursor-not-allowed opacity-60' : ''
-                                                }`}
-                                        />
+                                        <EditableName
+                                    name={file.name_file}
+                                    canEdit={canEdit && file.status !== 'uploading'}
+                                    onSave={(name) => onRename(file, name)}
+                                    className="font-medium"
+                                />
                                         <Button
                                             type="button"
                                             variant="outline"
@@ -118,29 +104,8 @@ export function FileTable({
                                 <td className="px-4 py-2"><Badge>{file.name_folder_file}</Badge></td>
 
                                 <td className="px-4 py-2">
-                                    {file.selected && file.__originalFile ? (
-                                        uploading ? (
-                                            <span className="text-blue-600 font-semibold animate-pulse flex items-center gap-1">
-                                                <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24">
-                                                    <circle
-                                                        className="opacity-25"
-                                                        cx="12"
-                                                        cy="12"
-                                                        r="10"
-                                                        stroke="currentColor"
-                                                        strokeWidth="4"
-                                                    ></circle>
-                                                    <path
-                                                        className="opacity-75"
-                                                        fill="currentColor"
-                                                        d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4l-3 3 3 3h-4z"
-                                                    ></path>
-                                                </svg>
-                                                Subiendo archivo...
-                                            </span>
-                                        ) : (
-                                            <span className="text-gray-500 italic font-medium">Listo para subir</span>
-                                        )
+                                    {file.id_temp ? (
+                                        <UploadStatus file={file} />
                                     ) : file.url_file ? (
                                         <a
                                             href={file.url_file}
@@ -160,38 +125,8 @@ export function FileTable({
 
                                 <td className="px-2 py-4 flex">
 
-                                    {file.selected && file.__originalFile ? (
-                                        uploading ? (
-                                            <div className="flex items-center justify-center mt-4">
-                                                <svg className="w-6 h-6 animate-spin text-blue-600" viewBox="0 0 24 24">
-                                                    <circle
-                                                        className="opacity-25"
-                                                        cx="12"
-                                                        cy="12"
-                                                        r="10"
-                                                        stroke="currentColor"
-                                                        strokeWidth="4"
-                                                    ></circle>
-                                                    <path
-                                                        className="opacity-75"
-                                                        fill="currentColor"
-                                                        d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4l-3 3 3 3h-4z"
-                                                    ></path>
-                                                </svg>
-                                            </div>
-                                        ) : (
-                                            <Button
-                                                variant="default"
-                                                onClick={() => {
-                                                    setSelectedFiles(prev =>
-                                                        prev.filter(f => f.__originalFile !== file.__originalFile)
-                                                    );
-                                                }}
-                                                className='mt-4'
-                                            >
-                                                <span>X Clear</span>
-                                            </Button>
-                                        )
+                                    {file.id_temp ? (
+                                        <div className="mt-4"><RemoveFromQueue file={file} onRemove={onRemoveQueued} /></div>
                                     ) : (
                                         <>
                                             <Button

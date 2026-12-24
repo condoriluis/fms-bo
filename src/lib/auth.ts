@@ -1,37 +1,44 @@
-import NextAuth from "next-auth"
+import NextAuth, { CredentialsSignin } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import bcrypt from "bcryptjs"
 import { db } from "./db"
+import { clearAttempts, registerAttempt } from "./login-throttle"
+import { findUserByEmail } from "./users"
 import { loginSchema } from "./validations/auth"
 import { authConfig } from "./auth.config"
+
+export const RATE_LIMITED = "rate_limited"
+
+class RateLimitedError extends CredentialsSignin {
+  code = RATE_LIMITED
+}
+
+// Se compara contra este hash cuando el email no existe, para que el tiempo
+// de respuesta no revele qué cuentas hay
+const DUMMY_HASH = bcrypt.hashSync(crypto.randomUUID(), 10)
+
+const getIp = (request: Request) =>
+  request.headers.get("x-real-ip") ??
+  request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+  "desconocida"
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
   providers: [
     Credentials({
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const parsed = loginSchema.safeParse(credentials)
         if (!parsed.success) return null
 
         const { email, password } = parsed.data
+        const ip = getIp(request)
+        if (!(await registerAttempt(email, ip))) throw new RateLimitedError()
 
-        const user = await db.user.findUnique({
-          where: { email },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            active: true,
-            password: true,
-          },
-        })
+        const user = await findUserByEmail(email)
+        const valid = await bcrypt.compare(password, user?.password ?? DUMMY_HASH)
+        if (!user || !user.active || !valid) return null
 
-        if (!user || !user.active) return null
-
-        const valid = await bcrypt.compare(password, user.password)
-        if (!valid) return null
-
+        await clearAttempts(email, ip)
         return {
           id: String(user.id),
           name: user.name,
@@ -42,35 +49,23 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user, trigger, session }) {
-      if (trigger === "update") {
-        if (session?.name) token.name = session.name
-        const userId = token.id || token.sub
-        if (userId) {
-          const updatedUser = await db.user.findUnique({
-            where: { id: Number(userId) },
-            select: { name: true, role: true }
-          })
-          if (updatedUser) {
-            token.name = updatedUser.name
-            token.role = updatedUser.role
-          }
-        }
-      }
+    ...authConfig.callbacks,
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id
         token.name = user.name
         token.role = (user as { role?: string }).role
+      } else if (trigger === "update") {
+        const id = Number(token.id ?? token.sub)
+        const current = Number.isSafeInteger(id)
+          ? await db.user.findUnique({ where: { id }, select: { name: true, role: true } })
+          : null
+        if (current) {
+          token.name = current.name
+          token.role = current.role
+        }
       }
       return token
-    },
-    session({ session, token }) {
-      if (token && session.user) {
-        session.user.id = token.id as string
-        session.user.name = token.name as string
-        session.user.role = token.role as string
-      }
-      return session
     },
   },
 })

@@ -1,303 +1,323 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { UploadFile } from '@/lib/constants/typeFile';
-import { type FileRecord } from '@/lib/file-service';
-import { uploadToStorage, type StorageFolder } from '@/lib/uploads';
+import type { QueuedFile, UploadFile } from '@/lib/constants/typeFile';
+import type { FileRecord } from '@/lib/file-service';
+import { getExtension, resolveFormat, stripExtension } from '@/lib/storage/formats';
+import { getUploadIssue, STORAGE_FOLDERS, type ProviderOption, type StorageFolder } from '@/lib/storage/rules';
+import { uploadToStorage, UploadCancelled, type UploadResult } from '@/lib/uploads';
+import { filterFiles, sortFiles } from '../utils/fileFilters';
 
-export function useFilesPage(initialFiles: FileRecord[], uploadFolders: StorageFolder[]) {
-  const formatBytes = (bytes: number) => {
-    if (!bytes) return '0 MB';
-    const mb = bytes / (1024 * 1024);
-    return mb.toFixed(2) + ' MB';
-  };
+const PAGE_SIZE = 10;
+const PARALLEL_UPLOADS = 3;
 
-  const adaptedInitialFiles: UploadFile[] = initialFiles.map((f: FileRecord) => ({
-    id_file: f.id_file,
-    name_file: f.name_file ?? '',
-    name_folder_file: f.name_folder_file ?? '',
-    extension_file: `.${(f.extension_file ?? '').replace(/^\./, '')}`,
-    type_file: f.type_file ?? '',
-    size_file: f.size_file ?? 0,
-    size_file_display: formatBytes(f.size_file ?? 0),
-    url_file: f.url_file ?? '',
-    thumbnail_vimeo_file: f.thumbnail_vimeo_file ?? null,
-    id_mailchimp: f.id_mailchimp ?? undefined,
-    date_updated_file: f.date_updated_file ?? f.date_created_file,
+const formatBytes = (bytes: number) => (bytes ? `${(bytes / (1024 * 1024)).toFixed(2)} MB` : '0 MB');
 
-    __originalName: f.name_file ?? '',
-    preview: f.url_file ?? '',
-  }));
+const errorMessage = (error: unknown, fallback: string) =>
+  error instanceof Error && error.message ? error.message : fallback;
 
-  const [files, setFiles] = useState<UploadFile[]>(adaptedInitialFiles);
-  const [search, setSearch] = useState('');
-  const [visibleCount, setVisibleCount] = useState(10);
+const toUploadFile = (f: FileRecord): UploadFile => ({
+  id_file: f.id_file,
+  name_file: f.name_file,
+  name_folder_file: f.name_folder_file,
+  extension_file: `.${f.extension_file.replace(/^\./, '')}`,
+  type_file: f.type_file,
+  size_file: f.size_file ?? 0,
+  size_file_display: formatBytes(f.size_file ?? 0),
+  url_file: f.url_file,
+  thumbnail_vimeo_file: f.thumbnail_vimeo_file,
+  id_mailchimp: f.id_mailchimp ?? undefined,
+  date_updated_file: f.date_updated_file ?? f.date_created_file,
+  preview: f.url_file,
+});
 
-  const [selectedFiles, setSelectedFiles] = useState<UploadFile[]>([]);
+async function readError(res: Response, fallback: string) {
+  const body = await res.json().catch(() => null);
+  return new Error(body?.error || fallback);
+}
+
+export function useFilesPage(initialFiles: FileRecord[], providers: ProviderOption[]) {
+  const [files, setFiles] = useState<UploadFile[]>(() => initialFiles.map(toUploadFile));
+  const [queue, setQueue] = useState<QueuedFile[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [folder, setFolder] = useState<StorageFolder>(uploadFolders[0] ?? 'Cloudinary');
-  const [filterBy, setFilterBy] = useState('all');
-  const [sortBy, setSortBy] = useState('newest');
-  const [, setChoosingFolder] = useState(false);
-  const [, setUploadingProgress] = useState<Record<string, number>>({});
+  const [folder, setFolder] = useState<StorageFolder>(providers[0]?.name ?? 'Cloudinary');
   const [isDragging, setIsDragging] = useState(false);
 
-  const folderList = ['Server', 'AWS S3', 'Cloudinary', 'Mailchimp', 'Vimeo'];
-  const [folderFilters, setFolderFilters] = useState<Record<string, boolean>>(
-    Object.fromEntries(folderList.map(f => [f, true]))
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [search, setSearchValue] = useState('');
+  const [filterBy, setFilterByValue] = useState('all');
+  const [sortBy, setSortByValue] = useState('newest');
+  const [folderFilters, setFolderFiltersValue] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(STORAGE_FOLDERS.map((f) => [f, true]))
   );
 
-  const combinedFiles: UploadFile[] = [
-    ...selectedFiles.map(file => ({
-      id_file: 0,
-      id_temp: file.id_temp ?? crypto.randomUUID(),
-      name_file: file.name_file.replace(/\.[^/.]+$/, ''),
-      name_folder_file: folder,
-      extension_file: '.' + file.name_file.split('.').pop(),
-      size_file: file.size_file,
-      size_file_display: (file.size_file / 1024 / 1024).toFixed(2) + ' MB',
-      type_file: file.type_file,
-      url_file: file.__originalFile ? URL.createObjectURL(file.__originalFile) : '',
-      date_updated_file: new Date(),
-      selected: true,
-      __originalName: file.name_file.replace(/\.[^/.]+$/, ''),
-      __originalFile: file.__originalFile,
-      preview: file.__originalFile ? URL.createObjectURL(file.__originalFile) : '',
-    })),
-    ...files.map(f => ({
-      ...f,
-      id_temp: f.id_temp ?? crypto.randomUUID(),
-    })),
-  ];
+  // Cambiar un criterio vuelve al principio de la lista
+  const resetting =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      setVisibleCount(PAGE_SIZE);
+    };
+  const setSearch = resetting(setSearchValue);
+  const setFilterBy = resetting(setFilterByValue);
+  const setSortBy = resetting(setSortByValue);
+  const toggleFolder = (name: string, checked: boolean) => {
+    setFolderFiltersValue((prev) => ({ ...prev, [name]: checked }));
+    setVisibleCount(PAGE_SIZE);
+  };
 
-  const displayedFiles = combinedFiles
-    .filter(file => {
-      const matchesSearch = file.name_file.toLowerCase().includes(search.toLowerCase());
+  const filteredFiles = useMemo(
+    () => sortFiles(filterFiles(files, { search, type: filterBy, folders: folderFilters }), sortBy),
+    [files, search, filterBy, folderFilters, sortBy]
+  );
 
-      const safeFilter = filterBy ?? 'all';
-      const normalizedFileType = file.type_file === 'application/x-zip-compressed' ? 'application/zip' : file.type_file;
-      const matchesFilter = safeFilter === 'all' ? true : normalizedFileType === safeFilter;
-      const matchesFolder = selectedFiles.length === 0 ? folderFilters[file.name_folder_file] : true;
+  const provider = providers.find((p) => p.name === folder);
+  const issueOf = (file: QueuedFile) =>
+    provider ? getUploadIssue(provider, { mime: file.type_file, size: file.size_file }) : null;
 
-      return matchesSearch && matchesFilter && matchesFolder;
-    })
-    .sort((a, b) => {
-      switch (sortBy) {
-        case 'newest':
-          return new Date(b.date_updated_file).getTime() - new Date(a.date_updated_file).getTime();
-        case 'oldest':
-          return new Date(a.date_updated_file).getTime() - new Date(b.date_updated_file).getTime();
-        case 'largest':
-          return b.size_file - a.size_file;
-        case 'smallest':
-          return a.size_file - b.size_file;
-        case 'a-z':
-          return a.name_file.localeCompare(b.name_file);
-        case 'z-a':
-          return b.name_file.localeCompare(a.name_file);
-        default:
-          return 0;
+  // Lo que está en cola va siempre primero, sin que los filtros lo oculten.
+  // Las incompatibilidades con el destino se muestran antes de subir.
+  const queuedFiles: UploadFile[] = queue.map((file) =>
+    file.status === 'uploading'
+      ? file
+      : { ...file, name_folder_file: folder, error: issueOf(file) ?? file.error }
+  );
+  const displayedFiles = [...queuedFiles, ...filteredFiles.slice(0, visibleCount)];
+  const readyCount = queue.filter((f) => f.status !== 'uploading' && !issueOf(f)).length;
+
+  const controllers = useRef(new Map<string, AbortController>());
+  // Si el proveedor recibió el archivo pero falló el registro, reintentar no lo sube otra vez
+  const stored = useRef(new Map<string, { folder: StorageFolder; result: UploadResult }>());
+  const cancelled = useRef(new Set<string>());
+  const previews = useRef(new Map<string, string>());
+
+  const releasePreview = (id: string) => {
+    const url = previews.current.get(id);
+    if (url) URL.revokeObjectURL(url);
+    previews.current.delete(id);
+  };
+
+  useEffect(() => {
+    if (!uploading) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [uploading]);
+
+  const patchQueued = (id: string, patch: Partial<QueuedFile>) =>
+    setQueue((prev) => prev.map((f) => (f.id_temp === id ? { ...f, ...patch } : f)));
+
+  const dropQueued = (id: string) => {
+    setQueue((prev) => prev.filter((f) => f.id_temp !== id));
+    stored.current.delete(id);
+    releasePreview(id);
+  };
+
+  const handleCopy = async (link: string) => {
+    try {
+      await navigator.clipboard.writeText(link);
+      toast.success('Link copiado al portapapeles');
+    } catch {
+      toast.error('No se pudo copiar el enlace');
+    }
+  };
+
+  const handleAddFiles = (selected: File[]) => {
+    const rejected: string[] = [];
+    const added: QueuedFile[] = [];
+    const isQueued = (file: File) =>
+      [...queue, ...added].some(
+        ({ __originalFile: f }) =>
+          f.name === file.name && f.size === file.size && f.lastModified === file.lastModified
+      );
+
+    for (const file of selected) {
+      const format = resolveFormat(file.name, file.type);
+      if (!format) {
+        rejected.push(file.name);
+        continue;
       }
-    })
-    .slice(0, visibleCount);
+      if (isQueued(file)) continue;
 
-  const handleCopy = (link: string) => {
-    navigator.clipboard.writeText(link);
-    toast.success('Link copiado al portapapeles');
-  };
-
-  const handleAddFiles = () => {
-    document.getElementById('file-input')?.click();
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) return;
-
-    const filesArray = Array.from(e.target.files);
-    const allowedTypes = [
-      'image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif',
-      'video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo',
-      'video/x-matroska', 'video/x-ms-wmv', 'video/ogg', 'video/mpeg', 'video/3gpp',
-      'audio/mpeg', 'audio/wav', 'audio/aac', 'audio/mp4', 'audio/ogg', 'audio/flac',
-      'application/pdf',
-      'application/zip', 'application/x-zip-compressed',
-      'text/plain'
-    ];
-
-    const validFiles = filesArray.filter(file => allowedTypes.includes(file.type));
-    const invalidFiles = filesArray.filter(file => !allowedTypes.includes(file.type));
-
-    if (validFiles.length > 0) {
-      setSelectedFiles(prev => {
-        const combined = [
-          ...prev,
-          ...validFiles.map(file => ({
-            id_file: 0,
-            id_temp: crypto.randomUUID(),
-            name_file: file.name,
-            name_folder_file: folder,
-            extension_file: '.' + file.name.split('.').pop(),
-            type_file: file.type,
-            size_file: file.size,
-            url_file: '',
-            date_updated_file: new Date(),
-            preview: URL.createObjectURL(file),
-            __originalName: file.name,
-            __originalFile: file,
-          }))
-        ];
-
-        const uniqueFiles = combined.filter(
-          (file, index, self) =>
-            index === self.findIndex(f =>
-              f.name_file === file.name_file &&
-              f.size_file === file.size_file
-            )
-        );
-
-        return uniqueFiles;
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const preview = URL.createObjectURL(file);
+      previews.current.set(id, preview);
+      added.push({
+        id_file: 0,
+        id_temp: id,
+        name_file: stripExtension(file.name).trim().slice(0, 200) || 'archivo',
+        name_folder_file: folder,
+        extension_file: `.${getExtension(file.name) || format.exts[0]}`,
+        type_file: format.mime,
+        size_file: file.size,
+        size_file_display: formatBytes(file.size),
+        url_file: preview,
+        preview,
+        date_updated_file: new Date(),
+        status: 'queued',
+        __originalFile: file,
       });
-
-      setChoosingFolder(true);
-
-      const newProgress: Record<string, number> = {};
-      validFiles.forEach(file => {
-        newProgress[file.name] = 0;
-      });
-      setUploadingProgress(prev => ({ ...prev, ...newProgress }));
     }
 
-    if (invalidFiles.length > 0) {
-      toast.error(`Formato no permitido: ${invalidFiles.map(f => f.name).join(', ')}`);
-    }
+    if (added.length) setQueue((prev) => [...prev, ...added]);
+    if (rejected.length) toast.error(`Formato no permitido: ${rejected.join(', ')}`);
+  };
 
-    e.target.value = '';
+  const uploadOne = async (file: QueuedFile, target: StorageFolder): Promise<boolean> => {
+    const id = file.id_temp;
+    const controller = new AbortController();
+    controllers.current.set(id, controller);
+    patchQueued(id, { status: 'uploading', progress: 0, error: undefined, name_folder_file: target });
+
+    try {
+      const previous = stored.current.get(id);
+      const result =
+        previous?.folder === target
+          ? previous.result
+          : await uploadToStorage(target, file, {
+              signal: controller.signal,
+              onProgress: (progress) => patchQueued(id, { progress }),
+            });
+      stored.current.set(id, { folder: target, result });
+      patchQueued(id, { progress: 100 });
+
+      const res = await fetch('/api/archivos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name_file: file.name_file,
+          name_folder_file: target,
+          extension_file: file.extension_file.slice(1),
+          type_file: file.type_file,
+          size_file: file.size_file,
+          url_file: result.url,
+          id_mailchimp: result.mailchimpId ?? null,
+        }),
+      });
+      if (!res.ok) throw await readError(res, 'No se pudo registrar el archivo');
+
+      const created: FileRecord = await res.json();
+      setFiles((prev) => [toUploadFile(created), ...prev]);
+      dropQueued(id);
+      return true;
+    } catch (error) {
+      if (error instanceof UploadCancelled) {
+        dropQueued(id);
+      } else {
+        patchQueued(id, {
+          status: 'error',
+          progress: undefined,
+          error: errorMessage(error, 'No se pudo subir el archivo'),
+        });
+      }
+      return error instanceof UploadCancelled;
+    } finally {
+      controllers.current.delete(id);
+    }
   };
 
   const handleUpload = async () => {
-    if (!selectedFiles.length) return toast.error('Selecciona archivos primero');
+    const pending = queue.filter((f) => f.status !== 'uploading' && !issueOf(f));
+    if (uploading || !pending.length) return;
+
+    const target = folder;
     setUploading(true);
+    cancelled.current.clear();
+    let failed = 0;
+    let done = 0;
 
-    try {
-      const uploadedFiles: UploadFile[] = [];
-      const uploadedTempIds = new Set<string>();
-      const failedFiles: string[] = [];
-
-      for (const file of selectedFiles) {
-        setUploadingProgress(prev => ({ ...prev, [file.name_file]: 0 }));
-
-        const isVideoFile = (file.type_file ?? '').startsWith('video/');
-        if (folder === 'Vimeo' && !isVideoFile) {
-          failedFiles.push(file.name_file);
-          toast.error('Vimeo solo acepta archivos de video');
-          continue;
-        }
-        if (folder === 'Mailchimp' && isVideoFile) {
-          failedFiles.push(file.name_file);
-          toast.error('Mailchimp no acepta videos (máx 10MB, solo archivos de marketing)');
-          continue;
-        }
-
-        try {
-          const result = await uploadToStorage(folder, file, (percent) =>
-            setUploadingProgress(prev => ({ ...prev, [file.name_file]: percent }))
-          );
-
-          const createResponse = await fetch('/api/archivos', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              name_file: file.name_file.replace(/\.[^/.]+$/, ''),
-              name_folder_file: folder,
-              extension_file: file.name_file.split('.').pop(),
-              type_file: file.type_file,
-              size_file: file.size_file,
-              url_file: result.url,
-              id_mailchimp: result.mailchimpId ? Number(result.mailchimpId) : null,
-            }),
-          });
-
-          const createdFile = await createResponse.json();
-          if (!createResponse.ok) {
-            throw new Error(createdFile.error || 'No se pudo registrar el archivo');
-          }
-
-          uploadedFiles.push({
-            id_file: createdFile.id_file,
-            name_file: createdFile.name_file,
-            name_folder_file: createdFile.name_folder_file,
-            extension_file: `.${createdFile.extension_file.replace(/^\./, '')}`,
-            type_file: createdFile.type_file,
-            size_file: createdFile.size_file,
-            size_file_display: formatBytes(createdFile.size_file),
-            url_file: createdFile.url_file,
-            thumbnail_vimeo_file: createdFile.thumbnail_vimeo_file ?? null,
-            id_mailchimp: createdFile.id_mailchimp,
-            date_updated_file: createdFile.date_updated_file ?? createdFile.date_created_file ?? new Date(),
-            __originalName: createdFile.name_file,
-            preview: createdFile.url_file,
-          });
-          if (file.id_temp) uploadedTempIds.add(file.id_temp);
-          setUploadingProgress(prev => ({ ...prev, [file.name_file]: 100 }));
-        } catch {
-          failedFiles.push(file.name_file);
-          setUploadingProgress(prev => ({ ...prev, [file.name_file]: 0 }));
-        }
-
+    const worker = async () => {
+      for (let file = pending.shift(); file; file = pending.shift()) {
+        if (cancelled.current.has(file.id_temp)) continue;
+        const ok = await uploadOne(file, target);
+        if (!ok) failed++;
+        else if (!cancelled.current.has(file.id_temp)) done++;
       }
-
-      if (uploadedFiles.length) {
-        setFiles(prev => [...uploadedFiles, ...prev]);
-        setSelectedFiles(prev => prev.filter(file => !file.id_temp || !uploadedTempIds.has(file.id_temp)));
-      }
-      if (failedFiles.length) {
-        toast.error(`No se pudieron subir: ${failedFiles.join(', ')}`);
-      } else {
-        toast.success('Archivos subidos correctamente');
-        if (folder === 'Vimeo' && uploadedFiles.length) {
-          toast.info('Vimeo procesa el video unos minutos; el enlace es visible cuando termina', {
-            duration: 8000,
-          });
-        }
-      }
-      if (!failedFiles.length) setChoosingFolder(false);
-      setUploadingProgress({});
-    } catch {
-      toast.error('Error al preparar la subida de archivos');
-    }
-
+    };
+    await Promise.all(Array.from({ length: PARALLEL_UPLOADS }, worker));
     setUploading(false);
+
+    if (failed) {
+      toast.error(failed === 1 ? 'No se pudo subir 1 archivo' : `No se pudieron subir ${failed} archivos`, {
+        description: 'El motivo aparece junto a cada archivo. Puedes volver a intentarlo.',
+      });
+    }
+    if (done) {
+      toast.success(failed ? `Archivos subidos: ${done}` : 'Archivos subidos correctamente');
+      if (target === 'Vimeo') {
+        toast.info('Vimeo procesa el video unos minutos; el enlace es visible cuando termina', {
+          duration: 8000,
+        });
+      }
+    }
+  };
+
+  const handleRemoveQueued = (file: UploadFile) => {
+    if (!file.id_temp) return;
+    cancelled.current.add(file.id_temp);
+    const controller = controllers.current.get(file.id_temp);
+    if (controller) controller.abort();
+    else dropQueued(file.id_temp);
+  };
+
+  /** Devuelve false si no se guardó. */
+  const handleRename = async (file: UploadFile, name: string): Promise<boolean> => {
+    if (file.id_temp) {
+      patchQueued(file.id_temp, { name_file: name });
+      return true;
+    }
+    try {
+      const res = await fetch('/api/archivos', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_file: file.id_file, name_file: name }),
+      });
+      if (!res.ok) throw await readError(res, 'No se pudo actualizar el nombre');
+      const { date_updated_file } = await res.json();
+
+      setFiles((prev) =>
+        prev.map((f) => (f.id_file === file.id_file ? { ...f, name_file: name, date_updated_file } : f))
+      );
+      toast.success('Nombre actualizado correctamente');
+      return true;
+    } catch (error) {
+      toast.error('No se pudo actualizar el nombre', {
+        description: error instanceof TypeError ? 'Revisa tu conexión' : errorMessage(error, ''),
+      });
+      return false;
+    }
   };
 
   const handleDelete = async (file: UploadFile) => {
     try {
       const res = await fetch(`/api/archivos/${file.id_file}`, { method: 'DELETE' });
       // 404: otra persona ya lo eliminó, así que también se quita de la lista
-      if (!res.ok && res.status !== 404) {
-        const error = await res.json().catch(() => null);
-        throw new Error(error?.error || 'No se pudo eliminar el archivo');
-      }
+      if (!res.ok && res.status !== 404) throw await readError(res, 'No se pudo eliminar el archivo');
 
-      setFiles(prev => prev.filter(f => f.id_file !== file.id_file));
+      setFiles((prev) => prev.filter((f) => f.id_file !== file.id_file));
       toast.success('Archivo eliminado correctamente');
-
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Error eliminando archivo');
+      toast.error(errorMessage(error, 'Error eliminando archivo'));
     }
   };
 
   return {
-    // state
-    files, search, visibleCount, selectedFiles, uploading, folder,
-    filterBy, sortBy, isDragging, folderList, folderFilters,
-    combinedFiles, displayedFiles,
-
-    // setters
-    setFiles, setSearch, setVisibleCount, setSelectedFiles, setFolder,
-    setFilterBy, setSortBy, setIsDragging, setFolderFilters,
-
-    // handlers
-    handleCopy, handleAddFiles, handleFileChange, handleUpload, handleDelete,
+    files,
+    queue,
+    displayedFiles,
+    readyCount,
+    totalCount: files.length,
+    filteredCount: filteredFiles.length,
+    shownCount: Math.min(visibleCount, filteredFiles.length),
+    showMore: () => setVisibleCount((count) => count + PAGE_SIZE),
+    search, setSearch,
+    filterBy, setFilterBy,
+    sortBy, setSortBy,
+    folder, setFolder,
+    folderFilters, toggleFolder,
+    isDragging, setIsDragging,
+    uploading,
+    handleCopy, handleAddFiles, handleUpload, handleRemoveQueued, handleRename, handleDelete,
   };
 }

@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
+import { parseBody } from '@/lib/api';
+import { getProvider } from '@/lib/storage/providers';
+import { getUploadIssue } from '@/lib/storage/rules';
+import { signUploadSchema } from '@/lib/validations/file';
 import { vimeoHeaders } from '@/lib/vimeo';
 
 const VIMEO_API = 'https://api.vimeo.com';
 
 // POST: crea el video en Vimeo y devuelve el upload_link para que el
-// navegador suba los bytes directo con tus PATCH
+// navegador suba los bytes directo con PATCH (tus)
 // (las functions de Vercel tienen límite de 4.5MB en el body, el archivo no debe pasar por aquí)
 export async function POST(req: NextRequest) {
   const guard = await requireUser('ADMIN');
@@ -16,13 +20,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Falta el ACCESS TOKEN de Vimeo' }, { status: 400 });
   }
 
-  const body = await req.json().catch(() => ({}));
-  const name = body.name as string | undefined;
-  const size = Number(body.size);
+  const parsed = await parseBody(req, signUploadSchema);
+  if (!parsed.ok) return parsed.response;
+  const { fileName: name, mimeType, size } = parsed.data;
 
-  if (!name || !Number.isFinite(size) || size <= 0) {
-    return NextResponse.json({ error: 'Se requiere name y size del video' }, { status: 400 });
-  }
+  const issue = getUploadIssue(getProvider('Vimeo'), { mime: mimeType, size });
+  if (issue) return NextResponse.json({ error: issue }, { status: 400 });
 
   try {
     const createRes = await fetch(`${VIMEO_API}/me/videos`, {

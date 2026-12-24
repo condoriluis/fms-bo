@@ -3,10 +3,10 @@
 import { Copy, Trash, Search, Plus, Play, LayoutGrid, LayoutList } from "lucide-react"
 import { Button, Input, Badge, Checkbox, RadioGroup, RadioGroupItem, Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui"
 import { useFilesPage } from "./hooks/useFilesPage"
-import { useSession } from "next-auth/react"
-import { toast } from "sonner"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { EditableName } from "./components/EditableName"
+import { RemoveFromQueue, UploadStatus } from "./components/UploadStatus"
 import { FileTable } from "./components/FileTable"
 import { FileGrid } from "./components/FileGrid"
 import { FilePreviewDialog } from "./components/FilePreviewDialog"
@@ -14,74 +14,44 @@ import { getFileIcon, isImageFile } from "./utils/fileIcons"
 import { formatDate } from "@/lib/format"
 import { type FileRecord } from "@/lib/file-service"
 import { type UploadFile } from "@/lib/constants/typeFile"
-import { type StorageFolder } from "@/lib/uploads"
+import { ACCEPT, canonicalMime } from "@/lib/storage/formats"
+import { STORAGE_FOLDERS, type ProviderOption, type StorageFolder } from "@/lib/storage/rules"
 
-export function FilesClient({
-  initialFiles,
-  uploadFolders,
-}: {
+interface FilesClientProps {
   initialFiles: FileRecord[]
-  uploadFolders: StorageFolder[]
-}) {
-  const { data: session } = useSession()
-  const user = session?.user
-  const isAdmin = user?.role === "ADMIN"
-  const canUpload = isAdmin && uploadFolders.length > 0
+  providers: ProviderOption[]
+  /** Rol comprobado en el servidor al cargar la página */
+  isAdmin: boolean
+}
+
+export function FilesClient({ initialFiles, providers, isAdmin }: FilesClientProps) {
+  const canUpload = isAdmin && providers.length > 0
+  const fileInput = useRef<HTMLInputElement>(null)
 
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
   const [previewFile, setPreviewFile] = useState<UploadFile | null>(null)
-
-  const handleUpdateFileName = async (file: UploadFile, newName: string) => {
-    if (!isAdmin) {
-      toast.warning("No tienes permiso para realizar esta acción")
-      return
-    }
-
-    if (!file.url_file || !newName || newName === file.__originalName) {
-      return
-    }
-
-    try {
-      const res = await fetch('/api/archivos', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id_file: file.id_file, name_file: newName }),
-      })
-
-      if (!res.ok) throw new Error('Error actualizando nombre')
-      const { date_updated_file } = await res.json()
-
-      setFiles(prev =>
-        prev.map(f => f.id_file === file.id_file ? { ...f, __originalName: newName, date_updated_file } : f)
-      )
-
-      toast.success('Nombre actualizado correctamente')
-    } catch {
-      toast.error('No se pudo actualizar el nombre')
-    }
-  }
 
   const getFolderInfo = (folderName: string) => {
     const info = {
       'Server': {
         title: 'Almacenamiento Server',
-        description: 'Todos los formatos permitidos',
-        formats: 'JPG, PNG, GIF, WebP, PDF, ZIP, TXT, MP3, WAV'
+        description: 'Almacenamiento local del servidor',
+        formats: 'Imágenes, audio, PDF, ZIP y TXT (no videos)'
       },
       'AWS S3': {
         title: 'Amazon S3',
         description: 'Almacenamiento universal en la nube',
-        formats: 'Todos los formatos sin restricción'
+        formats: 'Imágenes, videos, audio, PDF, ZIP y TXT (máx 2 GB)'
       },
       'Cloudinary': {
         title: 'Cloudinary CDN',
         description: 'Optimizado para multimedia',
-        formats: 'Imágenes, Videos (MP4, MOV, AVI, MKV, WebM... máx 100MB en plan Free), Audio, PDF, ZIP'
+        formats: 'Imágenes, videos, audio, PDF, ZIP y TXT (máx 100 MB)'
       },
       'Mailchimp': {
         title: 'Mailchimp',
-        description: 'Solo archivos de marketing (máx 10MB)',
-        formats: 'Imágenes, PDF, TXT, ZIP (No videos)'
+        description: 'Solo archivos de marketing',
+        formats: 'Imágenes, audio, PDF, TXT y ZIP (no videos)'
       },
       'Vimeo': {
         title: 'Vimeo',
@@ -92,47 +62,20 @@ export function FilesClient({
     return info[folderName as keyof typeof info]
   }
 
-  const getUniqueFileTypes = () => {
-    const types = new Set<string>()
-    combinedFiles.forEach(file => {
-      if (file.type_file) {
-        const normalizedType = file.type_file === 'application/x-zip-compressed'
-          ? 'application/zip'
-          : file.type_file
-        types.add(normalizedType)
-      }
-    })
-    return Array.from(types).sort()
-  }
-
   const {
+    files, queue, displayedFiles, readyCount,
+    totalCount, filteredCount, shownCount, showMore,
     search, setSearch,
-    visibleCount, setVisibleCount,
-    selectedFiles, uploading, folder, setFolder,
     filterBy, setFilterBy,
     sortBy, setSortBy,
+    folder, setFolder,
+    folderFilters, toggleFolder,
     isDragging, setIsDragging,
-    folderList, folderFilters, setFolderFilters,
-    combinedFiles, displayedFiles,
-    handleCopy, handleAddFiles, handleFileChange, handleUpload, handleDelete,
-    setSelectedFiles, setFiles,
-  } = useFilesPage(initialFiles, uploadFolders)
+    uploading,
+    handleCopy, handleAddFiles, handleUpload, handleRemoveQueued, handleRename, handleDelete,
+  } = useFilesPage(initialFiles, providers)
 
-  const handleUploadWithCheck = () => {
-    if (!isAdmin) {
-      toast.warning("No tienes permiso para realizar esta acción")
-      return
-    }
-    handleUpload()
-  }
-
-  const handleAddFilesWithCheck = () => {
-    if (!isAdmin) {
-      toast.warning("No tienes permiso para realizar esta acción")
-      return
-    }
-    handleAddFiles()
-  }
+  const fileTypes = [...new Set(files.map((f) => canonicalMime(f.type_file)).filter(Boolean))].sort()
 
   return (
     <main className="container mx-auto py-6 space-y-6">
@@ -155,7 +98,7 @@ export function FilesClient({
               {canUpload && (
                 <Button
                   className="bg-green-600 hover:bg-green-700 dark:bg-green-50 dark:hover:bg-green-600 dark:hover:text-white"
-                  onClick={handleAddFilesWithCheck}
+                  onClick={() => fileInput.current?.click()}
                 >
                   <Plus className="w-4 h-4 mr-2" /> Add Files
                 </Button>
@@ -163,8 +106,8 @@ export function FilesClient({
               {canUpload && (
                 <Button
                   className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-800 dark:hover:text-white"
-                  onClick={handleUploadWithCheck}
-                  disabled={uploading || selectedFiles.length === 0}
+                  onClick={handleUpload}
+                  disabled={uploading || readyCount === 0}
                 >
                   <Play className="w-4 h-4" /> {uploading ? 'Subiendo...' : 'Start Up'}
                 </Button>
@@ -175,24 +118,29 @@ export function FilesClient({
           <input
             type="file"
             multiple
-            accept=".jpg, .jpeg, .png, .gif, .webp, .mp4, .webm, .mov, .avi, .mkv, .wmv, .mpeg, .ogv, .mp3, .wav, .aac, .m4a, .flac, .pdf, .zip, .txt"
+            ref={fileInput}
+            accept={ACCEPT}
             id="file-input"
-            onChange={handleFileChange}
+            onChange={(e) => {
+              handleAddFiles(Array.from(e.target.files ?? []))
+              e.target.value = ''
+            }}
             className="hidden"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4 flex-wrap">
-              {selectedFiles.length > 0 ? (
+              {queue.length > 0 ? (
                 <TooltipProvider>
                   <RadioGroup
                     value={folder}
+                    disabled={uploading}
                     onValueChange={(value: StorageFolder) =>
                       setFolder(value)
                     }
                     className="flex flex-wrap gap-2 sm:gap-4"
                   >
-                    {uploadFolders.map(f => (
+                    {providers.map(({ name: f }) => (
                       <Tooltip key={f}>
                         <TooltipTrigger asChild>
                           <label className="flex items-center gap-1 cursor-pointer">
@@ -215,14 +163,14 @@ export function FilesClient({
                 </TooltipProvider>
               ) : (
                 <TooltipProvider>
-                  {folderList.map(f => (
+                  {STORAGE_FOLDERS.map(f => (
                     <Tooltip key={f}>
                       <TooltipTrigger asChild>
                         <label className="flex items-center gap-1 cursor-pointer">
                           <Checkbox
                             checked={folderFilters[f]}
                             onCheckedChange={(checked) =>
-                              setFolderFilters(prev => ({ ...prev, [f]: checked as boolean }))
+                              toggleFolder(f, checked === true)
                             }
                             className="w-6 h-6"
                           />
@@ -248,9 +196,9 @@ export function FilesClient({
               <div className="flex flex-col select-none mr-1">
                 <span className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground/50 leading-none mb-0.5">Total</span>
                 <div className="flex items-baseline gap-1">
-                  <span className="text-xl font-black font-mono tabular-nums text-foreground leading-none">{combinedFiles.length}</span>
-                  {(search || Object.values(folderFilters).some(v => !v)) && (
-                    <span className="text-[11px] text-muted-foreground">· <span className="font-bold text-blue-600 dark:text-blue-400">{displayedFiles.length}</span></span>
+                  <span className="text-xl font-black font-mono tabular-nums text-foreground leading-none">{totalCount}</span>
+                  {filteredCount !== totalCount && (
+                    <span className="text-[11px] text-muted-foreground" aria-live="polite">· <span className="font-bold text-blue-600 dark:text-blue-400">{filteredCount}</span></span>
                   )}
                 </div>
               </div>
@@ -263,7 +211,7 @@ export function FilesClient({
                 >
                   <option value="all">Filter By</option>
                   <option value="all">All</option>
-                  {getUniqueFileTypes().map(type => (
+                  {fileTypes.map(type => (
                     <option key={type} value={type}>
                       {type}
                     </option>
@@ -325,9 +273,7 @@ export function FilesClient({
               onDrop={(e) => {
                 e.preventDefault()
                 setIsDragging(false)
-                const files = Array.from(e.dataTransfer.files)
-                const fakeEvent = { target: { files } } as unknown as React.ChangeEvent<HTMLInputElement>
-                handleFileChange(fakeEvent)
+                handleAddFiles(Array.from(e.dataTransfer.files))
               }}
             >
               <span className={`text-gray-600 dark:text-gray-300 text-lg font-medium`}>
@@ -343,7 +289,7 @@ export function FilesClient({
               </div>
             ) : (
               displayedFiles.map(file => (
-                <div key={file.id_file || file.id_temp} className="bg-card text-card-foreground p-4 rounded-lg border shadow-sm flex flex-col gap-4">
+                <div key={file.id_temp ?? file.id_file} className="bg-card text-card-foreground p-4 rounded-lg border shadow-sm flex flex-col gap-4">
                   <div className="flex gap-4">
                     <div className="flex-shrink-0">
                       <button
@@ -364,22 +310,10 @@ export function FilesClient({
                     </div>
                     <div className="flex-1 min-w-0 flex flex-col gap-2">
                       <div className="flex gap-2">
-                        <Input
-                          type="text"
-                          value={file.name_file}
-                          readOnly={!isAdmin || (file.selected && !file.url_file)}
-                          onChange={(e) => {
-                            if (!isAdmin) return
-                            const newName = e.target.value
-                            setFiles((prev) =>
-                              prev.map((f) => (f.id_file === file.id_file ? { ...f, name_file: newName } : f))
-                            )
-                          }}
-                          onBlur={(e) => {
-                            const newName = e.target.value.trim()
-                            handleUpdateFileName(file, newName)
-                          }}
-                          className={`h-8 text-sm ${!isAdmin ? 'cursor-not-allowed opacity-60' : ''}`}
+                        <EditableName
+                          name={file.name_file}
+                          canEdit={isAdmin && file.status !== 'uploading'}
+                          onSave={(name) => handleRename(file, name)}
                         />
                       </div>
                       <div className="flex flex-wrap gap-2 items-center text-xs text-muted-foreground">
@@ -396,14 +330,8 @@ export function FilesClient({
 
                   <div className="flex items-center justify-between pt-3 border-t gap-3">
                     <div className="flex-1 min-w-0 text-sm">
-                      {file.selected && file.__originalFile ? (
-                        uploading ? (
-                          <span className="text-blue-600 font-medium animate-pulse flex items-center gap-1 text-xs">
-                            Subiendo...
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground italic text-xs">Listo para subir</span>
-                        )
+                      {file.id_temp ? (
+                        <UploadStatus file={file} />
                       ) : file.url_file ? (
                         <a
                           href={file.url_file}
@@ -417,28 +345,8 @@ export function FilesClient({
                     </div>
 
                     <div className="flex items-center gap-1">
-                      {file.selected && file.__originalFile ? (
-                        uploading ? (
-                          <div className="flex items-center justify-center">
-                            <svg className="w-4 h-4 animate-spin text-blue-600" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4l-3 3 3 3h-4z"></path>
-                            </svg>
-                          </div>
-                        ) : (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedFiles(prev =>
-                                prev.filter(f => f.__originalFile !== file.__originalFile)
-                              )
-                            }}
-                            className="h-8 px-2 text-destructive hover:text-destructive"
-                          >
-                            X Clear
-                          </Button>
-                        )
+                      {file.id_temp ? (
+                        <RemoveFromQueue file={file} onRemove={handleRemoveQueued} />
                       ) : (
                         <>
                           <Button
@@ -492,10 +400,8 @@ export function FilesClient({
               <FileTable
                 displayedFiles={displayedFiles}
                 canEdit={isAdmin}
-                setFiles={setFiles}
-                handleUpdateFileName={handleUpdateFileName}
-                uploading={uploading}
-                setSelectedFiles={setSelectedFiles}
+                onRename={handleRename}
+                onRemoveQueued={handleRemoveQueued}
                 handleCopy={handleCopy}
                 handleDelete={handleDelete}
               />
@@ -503,21 +409,20 @@ export function FilesClient({
               <FileGrid
                 displayedFiles={displayedFiles}
                 canEdit={isAdmin}
-                setFiles={setFiles}
-                handleUpdateFileName={handleUpdateFileName}
-                uploading={uploading}
-                setSelectedFiles={setSelectedFiles}
+                onRename={handleRename}
+                onRemoveQueued={handleRemoveQueued}
                 handleCopy={handleCopy}
                 handleDelete={handleDelete}
               />
             )}
           </div>
 
-          {visibleCount < combinedFiles.length && (
-            <div className="flex justify-center mt-4">
+          {shownCount < filteredCount && (
+            <div className="flex flex-col items-center gap-2 mt-4">
+              <p className="text-xs text-muted-foreground">Mostrando {shownCount} de {filteredCount}</p>
               <Button
                 variant="default"
-                onClick={() => setVisibleCount(visibleCount + 10)}
+                onClick={showMore}
                 className="hover:bg-gray-400 cursor-pointer"
               >
                 Mostrar más archivos

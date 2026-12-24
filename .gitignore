@@ -44,3 +44,7 @@ e2e.log
 
 # fumadocs
 .source/
+
+# playwright
+/test-results/
+/playwright-report/

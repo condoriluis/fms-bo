@@ -34,7 +34,7 @@
 - [ ] Tests unitarios de la función que interpreta la URL con: imagen, video, raw, puntos, espacios, acentos y subcarpetas.
 - [ ] Subir y borrar imagen, MP4 y PDF los elimina del panel de Cloudinary.
 
-## ALM-03 · Colisiones de nombre — P1 · S
+## ✅ ALM-03 · Colisiones de nombre — P1 · S
 
 **Problema.** En "Server" (comprobado), dos `logo.png` se pisan. En Cloudinary el `public_id` es el nombre del archivo y las subidas firmadas sobrescriben por defecto (documentación): dos registros compartirían archivo y borrar uno rompería el otro. Los nombres sin letras latinas quedan vacíos.
 
@@ -116,7 +116,7 @@ model File {
 - [ ] Un archivo demasiado grande se rechaza **antes** de subir, indicando el límite.
 - [ ] Un archivo de 3 GB se puede registrar.
 
-## ALM-06 · Una sola lista de formatos — P1 · S
+## ✅ ALM-06 · Una sola lista de formatos — P1 · S
 
 **Problema.** Hay cuatro listas que se contradicen: el `accept` del input, `allowedTypes` del hook, la de la ruta Server y los textos de ayuda. Resultado: se rechazan ZIP de Windows, WAV y M4A que la interfaz anuncia. S3 promete "todos los formatos sin restricción", y no es cierto.
 
@@ -139,7 +139,7 @@ export const FORMATS = [
 - [ ] Todo formato anunciado se acepta en ese proveedor.
 - [ ] No queda ninguna otra lista de tipos en `src/`.
 
-## ALM-07 · Mostrar solo proveedores configurados — P1 · S
+## ✅ ALM-07 · Mostrar solo proveedores configurados — P1 · S
 
 **Problema.** Se ofrecen los cinco aunque falten credenciales; el fallo llega después de elegir y pulsar subir.
 
@@ -149,7 +149,7 @@ export const FORMATS = [
 - [ ] Sin `VIMEO_ACCESS_TOKEN`, Vimeo no aparece como destino, aunque sí como filtro si ya hay archivos suyos.
 - [ ] Sin ningún proveedor: aviso "Configura un almacenamiento" en lugar del botón de subir.
 
-## ALM-08 · Progreso, cancelación y errores reales — P1 · M
+## ✅ ALM-08 · Progreso, cancelación y errores reales — P1 · M
 
 **Problema.** El porcentaje se calcula y se guarda, pero **nunca se muestra** (`const [, setUploadingProgress]`). No se puede cancelar. Los errores se descartan en un `catch` vacío y el usuario solo ve "No se pudieron subir: …". Se sube de uno en uno.
 

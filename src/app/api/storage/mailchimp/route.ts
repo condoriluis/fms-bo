@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
+import { readUpload } from '@/lib/storage/read-upload';
 
 export async function POST(req: NextRequest) {
 
   const guard = await requireUser('ADMIN');
   if (!guard.ok) return guard.response;
 
-  const formData = await req.formData();
-  const file = formData.get('file') as File;
-
-  if (!file) {
-    return NextResponse.json({ error: 'No file provided' }, { status: 400 });
-  }
+  const upload = await readUpload(req, 'Mailchimp');
+  if (!upload.ok) return upload.response;
 
   const apiKey = process.env.MAILCHIMP_API_KEY;
   if (!apiKey) {
@@ -20,12 +17,9 @@ export async function POST(req: NextRequest) {
 
   const serverPrefix = apiKey.split('-')[1];
 
-  const arrayBuffer = await file.arrayBuffer();
-  const base64File = Buffer.from(arrayBuffer).toString('base64');
-
   const payload = {
-    name: file.name,
-    file_data: base64File,
+    name: upload.file.name,
+    file_data: upload.bytes.toString('base64'),
   };
 
   try {

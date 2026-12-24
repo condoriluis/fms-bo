@@ -1,6 +1,6 @@
 # 08 — Calidad y despliegue
 
-## CAL-01 · Migraciones de base de datos — P1 · S · bloquea otras tareas
+## ✅ CAL-01 · Migraciones de base de datos — P1 · S · bloquea otras tareas
 
 **Problema.** No hay carpeta `prisma/migrations`. El README no explica cómo crear las tablas: quien siga la instalación llega a una app sin base de datos. Tampoco hay historial de cambios.
 
@@ -33,7 +33,7 @@ Los cuatro pasos se probaron con PostgreSQL local.
 - [ ] Una base de datos vacía queda lista con `prisma migrate deploy`.
 - [ ] La de producción conserva sus datos y figura al día.
 
-## CAL-02 · Tests — P1 · M
+## ✅ CAL-02 · Tests — P1 · M
 
 Hoy no hay ninguno. Empezar por lo que ya ha fallado:
 
@@ -48,7 +48,7 @@ Las pruebas E2E deben usar `next build && next start`: el fallo de `ALM-01` **no
 
 - [ ] Cada spec de error corregida incluye el test que lo habría detectado.
 
-## CAL-03 · Integración continua — P1 · S
+## ✅ CAL-03 · Integración continua — P1 · S
 
 `.github/workflows/ci.yml` en cada PR y en la rama principal: `npm ci` → `prisma generate` → en paralelo `lint`, `tsc --noEmit`, tests y `build` con PostgreSQL como servicio. `npm audit --omit=dev --audit-level=critical` y Dependabot semanal.
 
@@ -56,7 +56,7 @@ Activar además la protección de la rama principal en GitHub; sin ella, el CI a
 
 - [ ] Un PR con error de tipos o tests no se puede fusionar.
 
-## CAL-04 · No ocultar errores de tipos — P1 · S
+## ✅ CAL-04 · No ocultar errores de tipos — P1 · S
 
 `next.config.ts` tiene `typescript: { ignoreBuildErrors: true }`. El proyecto **hoy no tiene errores**, así que se puede quitar sin más. Añadir `"typecheck": "tsc --noEmit"`.
 
