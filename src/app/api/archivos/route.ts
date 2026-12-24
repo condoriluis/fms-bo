@@ -1,15 +1,12 @@
 import { after, NextResponse } from "next/server"
-import { Prisma } from "@prisma/client"
-import { db } from "@/lib/db"
+import { db, isMissingFolder } from "@/lib/db"
 import { InvalidCursorError, listFiles, MAX_PAGE_SIZE, PAGE_SIZE } from "@/lib/files/list"
+import { purgePendingUploads, untrackUpload } from "@/lib/files/pending-uploads"
 import { parseFilesQuery } from "@/lib/files/query"
 import { hydrateVimeoThumbnails } from "@/lib/files/vimeo-thumbnails"
 import { requireUser } from "@/lib/auth-guard"
 import { parseBody } from "@/lib/api"
 import { createFileSchema, isProviderUrl, updateFileSchema } from "@/lib/validations/file"
-
-const isMissingFolder = (error: unknown) =>
-  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003"
 
 // GET: una página de archivos (público)
 export async function GET(req: Request) {
@@ -56,6 +53,8 @@ export async function POST(req: Request) {
       if (!isMissingFolder(error)) throw error
       return db.file.create({ data: { ...body, folder_id: null } })
     })
+    await untrackUpload(newFile.url_file)
+    after(purgePendingUploads)
     return NextResponse.json(newFile, { status: 201 })
   } catch (error) {
     console.error('[archivos]', error)

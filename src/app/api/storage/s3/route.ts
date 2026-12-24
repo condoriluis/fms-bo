@@ -3,6 +3,7 @@ import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { requireUser } from '@/lib/auth-guard';
 import { parseBody } from '@/lib/api';
+import { trackUpload } from '@/lib/files/pending-uploads';
 import { buildStorageKey } from '@/lib/storage/key';
 import { getProvider } from '@/lib/storage/providers';
 import { getUploadIssue } from '@/lib/storage/rules';
@@ -44,10 +45,9 @@ export async function POST(req: NextRequest) {
       { expiresIn: 300 }
     );
 
-    return NextResponse.json({
-      uploadUrl,
-      publicUrl: `https://${bucket}.s3.${region}.amazonaws.com/${key}`,
-    });
+    const publicUrl = `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
+    await trackUpload({ name_folder_file: 'AWS S3', url_file: publicUrl });
+    return NextResponse.json({ uploadUrl, publicUrl });
   } catch (error) {
     console.error('[s3]', error);
     return NextResponse.json({ error: 'No se pudo generar la URL de subida' }, { status: 500 });

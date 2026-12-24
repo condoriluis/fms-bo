@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
 import { parseBody } from '@/lib/api';
+import { trackUpload } from '@/lib/files/pending-uploads';
 import { getProvider } from '@/lib/storage/providers';
 import { getUploadIssue } from '@/lib/storage/rules';
 import { signUploadSchema } from '@/lib/validations/file';
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest) {
       throw new Error('No se obtuvo el link de subida de Vimeo');
     }
 
+    await trackUpload({ name_folder_file: 'Vimeo', url_file: videoUrl });
     // El upload_link se autentica solo (ticket firmado); el token NO se expone al navegador
     return NextResponse.json({ uploadLink, url: videoUrl });
   } catch (err) {

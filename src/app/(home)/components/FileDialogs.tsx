@@ -14,7 +14,7 @@ import {
   Label,
 } from '@/components/ui';
 import { fetchJson, RequestError } from '@/lib/fetch-json';
-import { fullName, TRASH_DAYS, type FileItem } from '@/lib/files/types';
+import { filesLabel, fullName, TRASH_DAYS, type FileItem } from '@/lib/files/types';
 import { folderLabel } from '@/lib/labels';
 import { FileThumbnail } from './FileThumbnail';
 
@@ -31,32 +31,65 @@ interface DeleteDialogProps extends DialogProps {
   onDeleted: (file: FileItem) => void;
 }
 
-export const DeleteFileDialog = (props: DeleteDialogProps) => (
-  <ConfirmDelete
-    {...props}
-    title={`¿Mover «${fullName(props.file)}» a la papelera?`}
-    description={`Dejará de aparecer en la lista. Podrás restaurarlo durante ${TRASH_DAYS} días; mientras tanto, su enlace seguirá funcionando.`}
-    url={`/api/archivos/${props.file.id_file}`}
-    label="Mover a la papelera"
-  />
-);
+export function TrashFilesDialog({ files, onClose, onDeleted }: {
+  files: FileItem[];
+  onClose: () => void;
+  onDeleted: (files: FileItem[]) => void;
+}) {
+  const one = files.length === 1;
+  return (
+    <ConfirmDelete
+      title={`¿Mover ${filesLabel(files)} a la papelera?`}
+      description={`${one ? 'Dejará' : 'Dejarán'} de aparecer en la lista. Podrás ${one ? 'restaurarlo' : 'restaurarlos'} durante ${TRASH_DAYS} días; mientras tanto, ${one ? 'su enlace seguirá' : 'sus enlaces seguirán'} funcionando.`}
+      label="Mover a la papelera"
+      preview={one ? files[0] : undefined}
+      action={() =>
+        fetchJson(
+          '/api/archivos/lote',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'trash', ids: files.map((f) => f.id_file) }),
+          },
+          'No se pudo mover a la papelera'
+        )
+      }
+      onClose={onClose}
+      onDone={() => onDeleted(files)}
+    />
+  );
+}
 
-export const DeleteForeverDialog = (props: DeleteDialogProps) => (
+export const DeleteForeverDialog = ({ file, onClose, onDeleted }: DeleteDialogProps) => (
   <ConfirmDelete
-    {...props}
-    title={`¿Eliminar «${fullName(props.file)}» definitivamente?`}
-    description={`Se borrará de ${folderLabel(props.file.name_folder_file)} y no se podrá recuperar. Los sitios que usen este enlace dejarán de mostrarlo.`}
-    url={`/api/archivos/${props.file.id_file}?definitivo=1`}
+    title={`¿Eliminar «${fullName(file)}» definitivamente?`}
+    description={`Se borrará de ${folderLabel(file.name_folder_file)} y no se podrá recuperar. Los sitios que usen este enlace dejarán de mostrarlo.`}
     label="Eliminar"
+    preview={file}
+    action={() =>
+      fetchJson(`/api/archivos/${file.id_file}?definitivo=1`, { method: 'DELETE' }, 'No se pudo eliminar el archivo').catch(
+        (reason: unknown) => {
+          // 404: otra persona ya lo eliminó, así que también se quita de la lista
+          if (!(reason instanceof RequestError) || reason.status !== 404) throw reason;
+        }
+      )
+    }
+    onClose={onClose}
+    onDone={() => onDeleted(file)}
   />
 );
 
-function ConfirmDelete({ file, onClose, onDeleted, title, description, url, label }: DeleteDialogProps & {
+interface ConfirmDeleteProps {
   title: string;
   description: string;
-  url: string;
   label: string;
-}) {
+  preview?: FileItem;
+  action: () => Promise<unknown>;
+  onClose: () => void;
+  onDone: () => void;
+}
+
+function ConfirmDelete({ title, description, label, preview, action, onClose, onDone }: ConfirmDeleteProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,11 +97,9 @@ function ConfirmDelete({ file, onClose, onDeleted, title, description, url, labe
     setBusy(true);
     setError(null);
     try {
-      await fetchJson(url, { method: 'DELETE' }, 'No se pudo eliminar el archivo');
-      onDeleted(file);
+      await action();
+      onDone();
     } catch (reason) {
-      // 404: otra persona ya lo eliminó, así que también se quita de la lista
-      if (reason instanceof RequestError && reason.status === 404) return onDeleted(file);
       setError((reason as Error).message);
       setBusy(false);
     }
@@ -81,7 +112,7 @@ function ConfirmDelete({ file, onClose, onDeleted, title, description, url, labe
           <DialogTitle className="pr-8 leading-snug break-words">{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <FileThumbnail file={file} size={480} fit="contain" className="h-32 rounded-md" iconClassName="size-10" />
+        {preview && <FileThumbnail file={preview} size={480} fit="contain" className="h-32 rounded-md" iconClassName="size-10" />}
         {error && <ErrorText>{error}</ErrorText>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancelar</Button>

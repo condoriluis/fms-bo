@@ -1,7 +1,7 @@
 # Specs de mejora — FMS-BO
 
 Auditoría y plan de trabajo del repositorio en el commit `d005f16` (24-12-2026).
-**Estado:** Fases 1, 2 y 3 implementadas, salvo `ALM-04`, parte de `ALM-05` y parte de `PERF-06`. Las tareas hechas llevan ✅.
+**Estado:** Fases 1, 2 y 3 implementadas, salvo parte de `ALM-05` y parte de `PERF-06`. Las tareas hechas llevan ✅.
 El diagnóstico y los apartados "Problema" describen la app **antes** de los cambios.
 
 | # | Documento | Contenido |
@@ -40,13 +40,12 @@ Notas de la implementación:
 - Se adelantó lo mínimo de `ALM-07` (ofrecer solo proveedores configurados) y de `SEG-05` (el servidor consulta rol y estado en cada operación). En ambas queda el resto.
 - El borrado en S3 y Cloudinary se probó con servidores simulados. Falta confirmarlo con cuentas reales, y también Mailchimp y Vimeo.
 
-### Fase 2 — Estabilidad (P1) · ✅ implementada, con dos pendientes
+### Fase 2 — Estabilidad (P1) · ✅ implementada, con un pendiente
 `CAL-01` (migraciones) va primero: lo necesitan las tareas que cambian la base de datos.
 Después: resto de `SEG`, `ALM-03` a `ALM-08`, `BUG-02` a `BUG-06`, `CAL-02` y `CAL-03`.
 
 Notas de la implementación:
 - Las migraciones se aplican solas al desplegar; ver el [README](../../README.md#base-de-datos).
-- **Pendiente `ALM-04`** (registrar antes de subir y limpieza diaria): sin empezar. Mitigado: si falla el registro, reintentar ya no sube el archivo otra vez. Cerrar la pestaña a mitad todavía puede dejar un huérfano.
 - **Pendiente de `ALM-05`**: `size_file` sigue siendo `Int`. Por eso el máximo es 2 GB y se avisa **antes** de subir.
 - Emails: no se modifican las cuentas existentes. El login ignora mayúsculas y prefiere la coincidencia exacta.
 - `X-Frame-Options` es `SAMEORIGIN`, no `DENY`, por las vistas previas en iframe. La CSP sigue en modo informe.
@@ -62,7 +61,7 @@ Notas de la implementación:
 - Renombrar abre un diálogo (también con `F2`) en vez de editar la fila.
 - La búsqueda distingue acentos: "catalogo" no encuentra "Catálogo".
 - Miniaturas (`PERF-06`): Cloudinary sirve versiones reducidas y todas cargan de forma diferida. S3 y Mailchimp siguen usando la imagen original, porque `next/image` tiene coste por uso en Vercel.
-- Miniaturas de Vimeo: los intentos se cuentan en memoria. Las columnas propuestas en `PERF-02` irían con `ALM-04`.
+- Miniaturas de Vimeo: los intentos se cuentan en memoria.
 - Fuentes: se quitaron todas las que se descargaban y se usa la del sistema, que es la que ya se veía.
 - Los nombres largos se cortan al final, no en el medio; la extensión siempre se ve.
 - Accesibilidad comprobada con axe en ambos temas. Falta una prueba manual con lector de pantalla.

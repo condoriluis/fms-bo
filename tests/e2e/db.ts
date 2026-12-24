@@ -15,6 +15,7 @@ export async function resetDatabase() {
     db.file.deleteMany(),
     db.$executeRaw`TRUNCATE folders CASCADE`,
     db.user.deleteMany(),
+    db.pendingUpload.deleteMany(),
     db.loginAttempt.deleteMany(),
   ]);
 }

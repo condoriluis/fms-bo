@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Download, ExternalLink, Eye, FolderInput, MoreVertical, Pencil, Share2, Trash2 } from 'lucide-react';
+import { CheckSquare, Copy, Download, ExternalLink, Eye, FolderInput, MoreVertical, Pencil, Share2, Trash2 } from 'lucide-react';
 import {
   Button,
   DropdownMenu,
@@ -10,9 +10,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui';
 import { fullName, type FileItem } from '@/lib/files/types';
+import type { Selection } from '../hooks/useSelection';
 import { copyText } from '../utils';
 
 export interface FileHandlers {
+  selection: Selection;
   canEdit: boolean;
   onPreview: (file: FileItem) => void;
   onRename: (file: FileItem) => void;
@@ -20,7 +22,7 @@ export interface FileHandlers {
   onDelete: (file: FileItem) => void;
 }
 
-export function FileActions({ file, canEdit, onPreview, onRename, onMove, onDelete }: { file: FileItem } & FileHandlers) {
+export function FileActions({ file, selection, canEdit, onPreview, onRename, onMove, onDelete }: { file: FileItem } & FileHandlers) {
   const name = fullName(file);
   const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
 
@@ -65,6 +67,9 @@ export function FileActions({ file, canEdit, onPreview, onRename, onMove, onDele
           )}
           {canEdit && (
             <>
+              <DropdownMenuItem onSelect={() => selection.toggle(file.id_file)}>
+                <CheckSquare /> {selection.has(file.id_file) ? 'Quitar de la selección' : 'Seleccionar'}
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => onRename(file)}>
                 <Pencil /> Renombrar
               </DropdownMenuItem>

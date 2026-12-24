@@ -3,12 +3,16 @@ import { formatBytes } from '@/lib/format';
 import { FileActions, type FileHandlers } from './FileActions';
 import { FileThumbnail, isProcessing } from './FileThumbnail';
 import { FolderTag } from './FolderTag';
+import { SelectFile } from './Selection';
 
 export function FileGrid({ items, ...handlers }: { items: FileItem[] } & FileHandlers) {
   return (
     <ul aria-label="Lista de archivos" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {items.map((file) => (
-        <li key={file.id_file} className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card">
+        <li key={file.id_file} className="relative flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card has-[input:checked]:border-primary">
+          {handlers.canEdit && (
+            <SelectFile file={file} selection={handlers.selection} className="absolute top-1.5 left-1.5 z-10 rounded-md bg-background/85" />
+          )}
           <button
             type="button"
             data-file-id={file.id_file}

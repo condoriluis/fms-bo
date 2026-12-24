@@ -17,7 +17,9 @@ Requieren terminar antes la Fase 1. Las que cambian la base de datos dependen de
 | FEAT-11 | Detección de duplicados | P3 | M | ALM-04 |
 | FEAT-12 | Atajos de teclado | P3 | S | UX-01 |
 
-## FEAT-01 · Selección múltiple
+## ✅ FEAT-01 · Selección múltiple
+
+> Implementada con copiar, mover y eliminar. Como eliminar va a la papelera, es una sola operación (`POST /api/archivos/lote`) sin fallos parciales del proveedor.
 
 **Como** admin **quiero** actuar sobre varios archivos a la vez.
 

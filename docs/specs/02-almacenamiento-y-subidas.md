@@ -57,7 +57,9 @@ En Cloudinary, firmar también `overwrite: false` (y enviarlo). En `raw`, el `pu
 - [ ] Dos archivos con el mismo nombre conviven; borrar uno no afecta al otro.
 - [ ] `日本.png` y `canción final.mp3` producen claves válidas.
 
-## ALM-04 · Subidas sin archivos huérfanos — P1 · L
+## ✅ ALM-04 · Subidas sin archivos huérfanos — P1 · L
+
+> Implementado de forma más simple: la tabla `pending_uploads` anota cada subida al empezar y se quita al registrar el archivo. Lo que queda más de 48 h se borra del proveedor, tras comprobar que no está en `files` (papelera incluida). La limpieza se ejecuta cuando un admin sube, elimina o abre la papelera. No recoge lo que quedó suelto antes de este cambio.
 
 **Problema.** Se sube primero y se registra después. Si el registro falla o se cierra la pestaña, el archivo queda en el proveedor sin que nadie lo sepa. En Vimeo, un video creado cuya subida falla también se queda.
 

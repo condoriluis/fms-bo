@@ -7,29 +7,31 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui';
 import { hasFilters } from '@/lib/files/query';
 import { fetchJson } from '@/lib/fetch-json';
-import type { FileItem } from '@/lib/files/types';
+import { filesLabel, type FileItem } from '@/lib/files/types';
 import { MAX_DEPTH, pathTo, type FolderItem } from '@/lib/folders/tree';
 import { countFiles, plural } from '@/lib/labels';
 import { ACCEPT } from '@/lib/storage/formats';
 import type { ProviderOption } from '@/lib/storage/rules';
 import { cn } from '@/lib/utils';
 import { EmptyState } from './components/EmptyState';
-import { DeleteFileDialog, RenameFileDialog } from './components/FileDialogs';
+import { RenameFileDialog, TrashFilesDialog } from './components/FileDialogs';
 import { DeleteFolderDialog, FolderNameDialog, MoveDialog } from './components/FolderDialogs';
 import { Breadcrumb, FolderList } from './components/Folders';
 import { FileGrid } from './components/FileGrid';
 import { ActiveFilters, FilesToolbar, type ViewMode } from './components/FilesToolbar';
 import { FileTable } from './components/FileTable';
+import { SelectionBar } from './components/Selection';
 import { UploadDialog, UploadPanel } from './components/upload/UploadDialog';
 import { useDropFiles } from './hooks/useDropFiles';
 import { useFiles, type FilesPageData } from './hooks/useFiles';
 import { useFolders } from './hooks/useFolders';
+import { useSelection } from './hooks/useSelection';
 import { useUploadQueue } from './hooks/useUploadQueue';
 
 const FilePreviewDialog = dynamic(() => import('./components/FilePreviewDialog').then((m) => m.FilePreviewDialog));
 
 const VIEW_KEY = 'fms_view';
-type FileDialog = { type: 'preview' | 'rename' | 'move' | 'delete'; file: FileItem };
+type FileDialog = { type: 'preview' | 'rename'; file: FileItem } | { type: 'move' | 'delete'; files: FileItem[] };
 type FolderDialog = { type: 'new' } | { type: 'rename' | 'move' | 'delete'; folder: FolderItem };
 
 const focusFile = (id: number | undefined) =>
@@ -84,7 +86,7 @@ export function FilesClient({ initialPage, initialSearch, initialFolders, provid
 
   const [dialog, setDialog] = useState<FileDialog | null>(null);
   const closeDialog = () => {
-    focusFile(dialog?.file.id_file);
+    if (dialog) focusFile(('file' in dialog ? dialog.file : dialog.files[0])?.id_file);
     setDialog(null);
   };
   const [folderDialog, setFolderDialog] = useState<FolderDialog | null>(null);
@@ -100,49 +102,66 @@ export function FilesClient({ initialPage, initialSearch, initialFolders, provid
     closeFolderDialog();
     toast.success(message);
   };
+  const selection = useSelection(items, files.search);
   const handlers = {
+    selection,
     canEdit: isAdmin,
     onPreview: (file: FileItem) => setDialog({ type: 'preview', file }),
     onRename: (file: FileItem) => setDialog({ type: 'rename', file }),
-    onMove: (file: FileItem) => setDialog({ type: 'move', file }),
-    onDelete: (file: FileItem) => setDialog({ type: 'delete', file }),
+    onMove: (file: FileItem) => setDialog({ type: 'move', files: [file] }),
+    onDelete: (file: FileItem) => setDialog({ type: 'delete', files: [file] }),
   };
 
-  const takeOut = (file: FileItem) => {
-    const index = items.findIndex((f) => f.id_file === file.id_file);
-    const next = items[index + 1] ?? items[index - 1];
-    files.removeItem(file.id_file);
+  const takeOut = (moved: FileItem[]) => {
+    const ids = moved.map((f) => f.id_file);
+    const index = items.findIndex((f) => f.id_file === ids.at(-1));
+    const stays = (f: FileItem) => !ids.includes(f.id_file);
+    const next = items.slice(index + 1).find(stays) ?? items.slice(0, index).findLast(stays);
+    files.removeItems(ids);
+    selection.clear();
     setDialog(null);
     focusFile(next?.id_file);
     void reloadFolders();
+    // Con varios, la página puede quedar casi vacía aunque haya más
+    if (ids.length > 1) files.reload();
   };
 
-  const undoDelete = async (file: FileItem) => {
+  const undoDelete = async (deleted: FileItem[]) => {
     try {
-      await fetchJson(`/api/archivos/${file.id_file}/restaurar`, { method: 'POST' }, 'No se pudo restaurar el archivo');
+      await fetchJson(
+        '/api/archivos/lote',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'restore', ids: deleted.map((f) => f.id_file) }),
+        },
+        'No se pudo restaurar'
+      );
       reloadAll();
-      toast.success(`«${file.name_file}» se restauró`);
+      toast.success(deleted.length === 1 ? `${filesLabel(deleted)} se restauró` : `${filesLabel(deleted)} restaurados`);
     } catch (error) {
       toast.error((error as Error).message);
     }
   };
 
-  const handleDeleted = (file: FileItem) => {
-    takeOut(file);
-    toast.success(`«${file.name_file}» está en la papelera`, {
+  const handleDeleted = (deleted: FileItem[]) => {
+    takeOut(deleted);
+    toast.success(`${filesLabel(deleted)} en la papelera`, {
       duration: 8000,
-      action: { label: 'Deshacer', onClick: () => void undoDelete(file) },
+      action: { label: 'Deshacer', onClick: () => void undoDelete(deleted) },
     });
   };
 
-  const handleMoved = (file: FileItem, target: number | null) => {
-    // Al buscar se ven archivos de varias carpetas, así que sigue en la lista
+  const handleMoved = (moved: FileItem[], target: number | null) => {
+    // Al buscar se ven archivos de varias carpetas, así que siguen en la lista
     if (filtered) {
-      files.updateItem(file.id_file, { folder_id: target });
+      moved.forEach((file) => files.updateItem(file.id_file, { folder_id: target }));
       void reloadFolders();
+      selection.clear();
       closeDialog();
-    } else takeOut(file);
-    toast.success(`«${file.name_file}» se movió a ${folders.find((f) => f.id === target)?.name ?? 'Archivos'}`);
+    } else takeOut(moved);
+    const place = folders.find((f) => f.id === target)?.name ?? 'Archivos';
+    toast.success(moved.length === 1 ? `${filesLabel(moved)} se movió a ${place}` : `${filesLabel(moved)} movidos a ${place}`);
   };
 
   const uploadButton = canUpload && (
@@ -248,9 +267,17 @@ export function FilesClient({ initialPage, initialSearch, initialFolders, provid
         </div>
       )}
 
+      {isAdmin && (
+        <SelectionBar
+          selection={selection}
+          onMove={() => setDialog({ type: 'move', files: selection.selected })}
+          onDelete={() => setDialog({ type: 'delete', files: selection.selected })}
+        />
+      )}
+
       {canUpload && (
         <>
-          {!uploadOpen && <UploadPanel state={uploads} onOpen={() => setUploadOpen(true)} />}
+          {!uploadOpen && !selection.selected.length && <UploadPanel state={uploads} onOpen={() => setUploadOpen(true)} />}
           <UploadDialog
             open={uploadOpen}
             onOpenChange={(open) => {
@@ -294,10 +321,10 @@ export function FilesClient({ initialPage, initialSearch, initialFolders, provid
       )}
       {dialog?.type === 'move' && (
         <MoveDialog
-          item={{ type: 'file', file: dialog.file }}
+          item={{ type: 'files', files: dialog.files }}
           folders={folders}
           onClose={closeDialog}
-          onDone={(target) => handleMoved(dialog.file, target)}
+          onDone={(target) => handleMoved(dialog.files, target)}
         />
       )}
       {folderDialog?.type === 'new' && (
@@ -322,7 +349,7 @@ export function FilesClient({ initialPage, initialSearch, initialFolders, provid
         />
       )}
       {dialog?.type === 'delete' && (
-        <DeleteFileDialog file={dialog.file} onClose={closeDialog} onDeleted={handleDeleted} />
+        <TrashFilesDialog files={dialog.files} onClose={closeDialog} onDeleted={handleDeleted} />
       )}
     </div>
   );
