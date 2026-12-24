@@ -40,6 +40,9 @@ test('base con datos y tablas ajenas: aplica lo que falta y no toca nada más', 
   await run(oldSchema);
   await run(`
     CREATE TABLE otra_app (id INT PRIMARY KEY);
+    ALTER TABLE files ALTER COLUMN name_file TYPE VARCHAR(255);
+    ALTER TABLE users ALTER COLUMN "updatedAt" SET DEFAULT now();
+    DROP INDEX password_reset_tokens_email_idx;
     INSERT INTO users (name, email, password, "updatedAt") VALUES ('Ana', 'ana@test.invalid', 'x', now());
     INSERT INTO files (name_file, name_folder_file, extension_file, type_file, size_file, url_file)
       VALUES ('Foto', 'AWS S3', 'png', 'image/png', 5, 'https://x/y.png')`);
@@ -57,6 +60,30 @@ test('base con datos y tablas ajenas: aplica lo que falta y no toca nada más', 
 
   const second = migrate();
   expect(second.ok, second.output).toBe(true);
+});
+
+test('si DIRECT_URL no sirve, usa DATABASE_URL', async () => {
+  await run(oldSchema);
+  for (const DIRECT_URL of ['', 'postgresql://postgres:x@127.0.0.1:1/x', 'no-es-una-url']) {
+    const res = migrate({ DIRECT_URL, DATABASE_URL: `${url}?pgbouncer=true&connection_limit=1` });
+    expect(res.ok, res.output).toBe(true);
+  }
+  expect(await tables()).toContain('folders');
+});
+
+test('si DIRECT_URL es otra base de datos, no la modifica', async () => {
+  await run(oldSchema);
+  await admin.$executeRawUnsafe('DROP DATABASE IF EXISTS fms_otra_test');
+  await admin.$executeRawUnsafe('CREATE DATABASE fms_otra_test');
+  const other = url.replace(NAME, 'fms_otra_test');
+  const res = migrate({ DIRECT_URL: other });
+  expect(res.ok, res.output).toBe(true);
+  expect(await tables()).toContain('folders');
+  const otherDb = new PrismaClient({ datasourceUrl: other });
+  const [row] = await otherDb.$queryRaw<Array<{ t: string | null }>>`SELECT to_regclass('folders')::text AS t`;
+  await otherDb.$disconnect();
+  await admin.$executeRawUnsafe('DROP DATABASE fms_otra_test');
+  expect(row!.t).toBeNull();
 });
 
 test('base vacía: crea todas las tablas', async () => {

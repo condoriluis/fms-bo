@@ -4,12 +4,18 @@
  * cancela el despliegue y sigue publicada la versión anterior.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 
-const SCHEMA = 'prisma/schema.prisma';
 const BASELINE = '0_init';
-const BASELINE_SCHEMA = `prisma/migrations/${BASELINE}/schema.prisma`;
+// Lo que usan la app y las migraciones. Otras diferencias (tipos, índices,
+// valores por defecto) no impiden aplicarlas.
+const REQUIRED = {
+  files: [
+    'id_file', 'name_file', 'name_folder_file', 'extension_file', 'type_file', 'size_file', 'url_file',
+    'thumbnail_vimeo_file', 'id_mailchimp', 'date_created_file', 'date_updated_file',
+  ],
+  users: ['id', 'name', 'email', 'password', 'role', 'active', 'createdAt', 'updatedAt'],
+};
 
 if (process.env.VERCEL_ENV !== 'production') process.exit(0);
 
@@ -18,89 +24,93 @@ function fail(message) {
   process.exit(1);
 }
 
-/** DIRECT_URL y, por si solo admite IPv6 (Vercel no), el pooler de Supabase en modo sesión. */
-function candidateUrls() {
-  const urls = [process.env.DIRECT_URL];
+/** Las migraciones necesitan una sesión: en Supabase, el puerto 5432 y no el 6543. */
+function toSessionUrl(value) {
   try {
-    const pooler = new URL(process.env.DATABASE_URL);
-    if (pooler.hostname.endsWith('.pooler.supabase.com')) {
-      pooler.port = '5432';
-      pooler.searchParams.delete('pgbouncer');
-      urls.push(pooler.href);
-    }
+    const url = new URL(value);
+    if (/\.supabase\.(com|co)$/.test(url.hostname)) url.port = '5432';
+    for (const param of ['pgbouncer', 'connection_limit', 'pool_timeout']) url.searchParams.delete(param);
+    return url.href;
   } catch {
-    // Sin DATABASE_URL válida solo queda DIRECT_URL
+    return value;
   }
-  return [...new Set(urls.filter(Boolean))];
 }
+
+/** DIRECT_URL puede faltar o admitir solo IPv6 (Vercel no); DATABASE_URL es la que ya usa la app. */
+const candidates = [
+  ...new Set([process.env.DIRECT_URL, process.env.DATABASE_URL].filter(Boolean).map(toSessionUrl)),
+];
 
 async function readState(url) {
   const db = new PrismaClient({ datasourceUrl: url, log: [] });
   try {
-    const [found] = await db.$queryRaw`
-      SELECT to_regclass('_prisma_migrations') IS NOT NULL AS history,
-             to_regclass('users') IS NOT NULL OR to_regclass('files') IS NOT NULL AS tables`;
-    const baselined =
-      found.history &&
-      (await db.$queryRaw`
-        SELECT 1 FROM _prisma_migrations
-        WHERE migration_name = ${BASELINE} AND finished_at IS NOT NULL AND rolled_back_at IS NULL`).length > 0;
-    return { needsBaseline: found.tables && !baselined };
+    const rows = await db.$queryRaw`
+      SELECT table_name::text AS "table", column_name::text AS "column"
+      FROM information_schema.columns WHERE table_schema = current_schema()`;
+    const columns = {};
+    for (const { table, column } of rows) (columns[table] ??= []).push(column);
+    const applied = columns._prisma_migrations
+      ? await db.$queryRaw`
+          SELECT 1 FROM _prisma_migrations
+          WHERE migration_name = ${BASELINE} AND finished_at IS NOT NULL AND rolled_back_at IS NULL`
+      : [];
+    // Distingue dos bases con las mismas tablas
+    const [ids] = await db.$queryRaw`
+      SELECT current_database()::text AS name, to_regclass('files')::oid::text AS files, to_regclass('users')::oid::text AS users`;
+    const [first] = columns.files?.includes('date_created_file')
+      ? await db.$queryRaw`SELECT min(date_created_file)::text AS date FROM files`
+      : [];
+    return { columns, baselined: applied.length > 0, identity: JSON.stringify([ids, first]) };
   } finally {
     await db.$disconnect();
   }
 }
 
-async function connect() {
-  const urls = candidateUrls();
-  if (!urls.length) fail('Falta DIRECT_URL.');
-  for (const url of urls) {
+async function tryState(name, url) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      return { url, ...(await readState(url)) };
+      return await readState(url);
     } catch (error) {
-      console.warn(`[migraciones] Sin conexión con ${new URL(url).host} (${error.errorCode ?? error.code ?? error.message.trim().split('\n').pop()})`);
+      const reason = String(error.message).trim().split('\n').pop();
+      console.warn(`[migraciones] ${name} sin conexión: ${error.errorCode ?? error.code ?? ''} ${reason}`);
     }
   }
-  return fail('No se pudo conectar con la base de datos.');
+  return null;
 }
 
-function prisma(url, args, options = {}) {
-  return spawnSync('npx', ['prisma', ...args], {
+async function connect() {
+  if (!process.env.DATABASE_URL) fail('Falta DATABASE_URL.');
+  const app = await tryState('DATABASE_URL', process.env.DATABASE_URL);
+  if (!app) fail('No se pudo conectar con la base de datos de la app.');
+  for (const url of candidates) {
+    const state = await tryState('La conexión de sesión', url);
+    if (state?.identity === app.identity) return { url, ...state };
+    if (state) console.warn('[migraciones] DIRECT_URL apunta a otra base de datos: no se usa.');
+  }
+  return fail('Ninguna conexión permite aplicar cambios en la base de datos de la app.');
+}
+
+function prisma(url, args) {
+  const { status } = spawnSync('npx', ['prisma', ...args], {
     env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
-    encoding: 'utf8',
+    stdio: 'inherit',
     timeout: 120_000,
-    ...options,
   });
+  return status === 0;
 }
 
-/** Diferencias con el esquema inicial, sin contar tablas ajenas a esta app. */
-function findDrift(url) {
-  const { status, stdout, stderr } = prisma(url, [
-    'migrate', 'diff', '--script',
-    '--from-schema-datasource', SCHEMA,
-    '--to-schema-datamodel', BASELINE_SCHEMA,
-  ]);
-  if (status !== 0) fail(`No se pudo comparar la base de datos.\n${stderr}`);
+const { url, columns, baselined } = await connect();
 
-  const ownNames = [...readFileSync(SCHEMA, 'utf8').matchAll(/@@map\("(\w+)"\)/g)].map((m) => `"${m[1]}"`);
-  return stdout
-    .split(/^(?=-- )/m)
-    .filter((step) => step.trim() && !step.startsWith('-- This is an empty migration'))
-    .filter((step) => !/^-- Drop(Table|ForeignKey|Enum)\b/.test(step) || ownNames.some((n) => step.includes(n)))
-    .join('');
+// Base creada antes de existir las migraciones: se registra la inicial sin ejecutarla
+if (!baselined && (columns.files || columns.users)) {
+  const missing = Object.entries(REQUIRED).flatMap(([table, names]) =>
+    names.filter((name) => !columns[table]?.includes(name)).map((name) => `${table}.${name}`)
+  );
+  if (missing.length) fail(`La base de datos no tiene la estructura esperada. Falta: ${missing.join(', ')}`);
+  if (!prisma(url, ['migrate', 'resolve', '--applied', BASELINE])) fail('No se pudo registrar la estructura inicial.');
 }
 
-const { url, needsBaseline } = await connect();
-
-if (needsBaseline) {
-  const drift = findDrift(url);
-  if (drift) fail(`La base de datos no coincide con la estructura esperada. Diferencias:\n\n${drift}`);
-  const { status } = prisma(url, ['migrate', 'resolve', '--applied', BASELINE], { stdio: 'inherit' });
-  if (status !== 0) fail('No se pudo registrar la estructura inicial.');
-}
-
-const { status } = prisma(url, ['migrate', 'deploy'], { stdio: 'inherit' });
-if (status !== 0) {
+if (!prisma(url, ['migrate', 'deploy'])) {
   console.error('[migraciones] La migración falló: se cancela el despliegue. Revisa el error de arriba.');
   process.exit(1);
 }
