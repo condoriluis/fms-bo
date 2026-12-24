@@ -34,27 +34,12 @@ Los cambios de esquema se hacen con migraciones (`prisma/migrations`). En desarr
 npx prisma migrate dev
 ```
 
-**Base de datos que ya tenía tablas** (creada antes de existir las migraciones). Solo la primera vez, con una copia de seguridad hecha y `DATABASE_URL` y `DIRECT_URL` apuntando a ella:
+En producción se aplican solas: el build de Vercel ejecuta `scripts/migrate-on-deploy.mjs` antes de publicar.
 
-1. Comparar, sin modificar nada:
-
-```bash
-npx prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma
-```
-
-La única diferencia esperada es la tabla `login_attempts` y el valor por defecto de `users.role`. Si aparece algo más, hay que revisarlo antes de seguir.
-
-2. Marcar las tablas existentes como ya creadas:
-
-```bash
-npx prisma migrate resolve --applied 0_init
-```
-
-3. Aplicar lo que falta:
-
-```bash
-npx prisma migrate deploy
-```
+- La primera vez comprueba que las tablas existentes tienen la estructura esperada.
+- Si hay diferencias, no puede conectar o la migración falla, el despliegue se cancela y sigue publicada la versión anterior. El motivo queda en el log del build.
+- Los despliegues de prueba (Preview) no modifican la base de datos.
+- Cada migración debe ser compatible con la versión ya publicada, que sigue funcionando mientras se aplica.
 
 No usar `prisma db push` ni `prisma migrate reset` en producción.
 
