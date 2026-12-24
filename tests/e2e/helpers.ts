@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { db, PASSWORD } from './db';
 
 export const providerLog = async (): Promise<Array<{ method: string; path: string; publicId?: string }>> =>
-  (await fetch('http://localhost:4100/log')).json();
+  (await fetch(`http://localhost:${process.env.FAKE_PORT ?? 4100}/log`)).json();
 
 export const text = (name: string, content = 'hola') => ({
   name, mimeType: 'text/plain', buffer: Buffer.from(content),

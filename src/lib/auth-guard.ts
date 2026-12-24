@@ -1,10 +1,13 @@
 import 'server-only';
+import { cache } from 'react';
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { db, withRetry } from '@/lib/db';
 
 export interface CurrentUser {
   id: number;
+  name: string;
+  email: string;
   role: 'ADMIN' | 'USER';
 }
 
@@ -17,18 +20,19 @@ const deny = (error: string, status: number): Guard => ({
 
 /**
  * Usuario de la sesión según la BD: el token puede conservar un rol antiguo
- * o pertenecer a alguien que ya fue desactivado. Lanza si la BD no responde.
+ * o pertenecer a alguien desactivado o que cambió su contraseña. Lanza si la BD no responde.
  */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await auth();
   const id = Number(session?.user?.id);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
 
   const user = await withRetry(() =>
-    db.user.findUnique({ where: { id }, select: { id: true, role: true, active: true } })
+    db.user.findUnique({ where: { id }, select: { id: true, name: true, email: true, role: true, active: true, session_version: true } })
   );
-  return user?.active ? { id: user.id, role: user.role } : null;
-}
+  if (!user?.active || user.session_version !== session!.user.version) return null;
+  return { id: user.id, name: user.name, email: user.email, role: user.role };
+});
 
 export async function requireUser(role?: 'ADMIN'): Promise<Guard> {
   try {

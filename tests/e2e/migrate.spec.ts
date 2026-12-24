@@ -47,7 +47,7 @@ test('base con datos y tablas ajenas: aplica lo que falta y no toca nada más', 
     INSERT INTO files (name_file, name_folder_file, extension_file, type_file, size_file, url_file)
       VALUES ('Foto', 'AWS S3', 'png', 'image/png', 5, 'https://x/y.png')`);
   const read = async () => [
-    await db.$queryRaw`SELECT to_jsonb(u) AS row FROM users u`,
+    await db.$queryRaw`SELECT to_jsonb(u) - 'last_login_at' - 'session_version' AS row FROM users u`,
     await db.$queryRaw`SELECT to_jsonb(f) - 'deleted_at' - 'folder_id' AS row FROM files f`,
   ];
   const before = await read();
