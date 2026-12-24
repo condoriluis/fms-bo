@@ -50,9 +50,8 @@ test('permisos de cada ruta', async ({ baseURL }) => {
     expect([400, 404], `${method} ${path} ADMIN`).toContain(await status(admin));
   }
 
-  expect((await anonymous.get('/api/archivos')).status()).toBe(401);
-  expect((await inactive.get('/api/archivos')).status()).toBe(401);
-  expect((await user.get('/api/archivos')).status()).toBe(200);
+  // El listado es público
+  expect((await anonymous.get('/api/archivos')).status()).toBe(200);
 });
 
 test('un JSON roto o una URL peligrosa responden 400', async ({ baseURL }) => {

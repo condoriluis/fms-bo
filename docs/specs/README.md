@@ -74,7 +74,7 @@ Notas de la implementación:
 
 | # | Pregunta | Recomendación | Afecta a |
 |---|---|---|---|
-| D1 | ✅ Resuelta: listado privado. Los enlaces directos a archivos siguen abiertos. | Privado por defecto; compartir archivo a archivo con `FEAT-06` | SEG-04 |
+| D1 | ✅ Resuelta: listado **público**. La Fase 2 lo hizo privado y se revirtió a petición del dueño: el login solo hace falta para subir, renombrar y borrar. | Privado por defecto; compartir archivo a archivo con `FEAT-06` | SEG-04 |
 | D2 | ✅ Resuelta: Vercel. | En Vercel, retirar "Server" | ALM-01 |
 | D3 | ✅ Aplicada la recomendación. ¿Qué puede hacer el rol `USER`? | Solo ver, copiar y descargar | SEG-02, FEAT-02 |
 | D4 | ✅ Aplicada la recomendación. ¿Idioma de la interfaz? Hoy mezcla español e inglés. | Español | UX-02 |

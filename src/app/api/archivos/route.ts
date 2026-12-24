@@ -7,11 +7,8 @@ import { requireUser } from "@/lib/auth-guard"
 import { parseBody } from "@/lib/api"
 import { createFileSchema, isProviderUrl, renameFileSchema } from "@/lib/validations/file"
 
-// GET: una página de archivos (requiere sesión)
+// GET: una página de archivos (público)
 export async function GET(req: Request) {
-  const guard = await requireUser()
-  if (!guard.ok) return guard.response
-
   try {
     const params = new URL(req.url).searchParams
     const limit = Math.trunc(Number(params.get('limite'))) || PAGE_SIZE

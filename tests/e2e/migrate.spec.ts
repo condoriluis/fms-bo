@@ -60,21 +60,35 @@ test('base vacía: crea todas las tablas', async () => {
   expect(await tables()).toEqual(expect.arrayContaining(['users', 'files', 'login_attempts']));
 });
 
-test('estructura inesperada: cancela sin cambiar nada', async () => {
+test('estructura inesperada: avisa y no cambia nada', async () => {
   await run(oldSchema);
   await run('ALTER TABLE files DROP COLUMN size_file');
   const before = await tables();
   const res = migrate();
-  expect(res.ok).toBe(false);
+  expect(res.ok, res.output).toBe(true);
+  expect(res.output).toContain('NO APLICADAS');
   expect(res.output).toContain('size_file');
   expect(await tables()).toEqual(before);
 });
 
-test('sin conexión cancela el despliegue; fuera de producción no hace nada', async () => {
+test('sin conexión avisa y continúa; fuera de producción no hace nada', async () => {
   const down = 'postgresql://postgres:secreta@127.0.0.1:1/x';
   const res = migrate({ DATABASE_URL: down, DIRECT_URL: down });
-  expect(res.ok).toBe(false);
+  expect(res.ok).toBe(true);
+  expect(res.output).toContain('NO APLICADAS');
   expect(res.output).not.toContain('secreta');
   expect(migrate({ DATABASE_URL: down, DIRECT_URL: down, VERCEL_ENV: 'preview' })).toEqual({ ok: true, output: '' });
   expect(await tables()).toEqual([]);
+});
+
+test('si falla la migración, cancela el despliegue', async () => {
+  await run(oldSchema);
+  // Un disparador que rechaza el cambio, como haría una falta de permisos
+  await db.$executeRawUnsafe(`CREATE FUNCTION rechazar() RETURNS event_trigger LANGUAGE plpgsql AS
+    $$ BEGIN IF tg_tag = 'ALTER TABLE' THEN RAISE EXCEPTION 'rechazado'; END IF; END $$`);
+  await db.$executeRawUnsafe('CREATE EVENT TRIGGER rechazo ON ddl_command_start EXECUTE FUNCTION rechazar()');
+  const res = migrate();
+  expect(res.ok).toBe(false);
+  expect(res.output).toContain('rechazado');
+  expect(await tables()).not.toContain('login_attempts');
 });

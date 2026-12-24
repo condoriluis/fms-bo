@@ -100,7 +100,9 @@ export interface StorageProvider {
 - [ ] Si el proveedor falla, el registro se conserva y se muestra el motivo.
 - [ ] Repetir un borrado ya hecho devuelve 404, sin error 500.
 
-## ✅ SEG-04 · Acceso al listado — P1 · S · depende de D1
+## ↩️ SEG-04 · Acceso al listado — P1 · S · depende de D1
+
+> Revertido: el dueño decidió que el listado sea público. Se mantiene fuera de los buscadores.
 
 **Problema.** `/` y `GET /api/archivos` entregan todo a cualquiera, y `robots.ts` permite indexarlo.
 

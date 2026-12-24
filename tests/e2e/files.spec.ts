@@ -66,8 +66,17 @@ test.afterEach(async ({ page }) => {
 });
 test.afterAll(() => db.$disconnect());
 
-test('el listado exige iniciar sesión', async ({ page }) => {
+test('sin sesión se ven los archivos, pero no se pueden cambiar', async ({ page }) => {
+  await seed(['Foto pública']);
   await page.goto('/');
+  await expect(row(page, 'Foto pública')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Subir archivos' })).toHaveCount(0);
+  await row(page, 'Foto pública').getByRole('button', { name: /^Más acciones|^Acciones/ }).click();
+  await expect(page.getByRole('menuitem').first()).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Renombrar|Eliminar/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expectAccessible(page);
+  await page.getByRole('link', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 
@@ -94,7 +103,8 @@ test('registro del primer admin y cierre de sesión', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await page.getByRole('button', { name: 'Menú de Ana' }).click();
   await page.getByRole('menuitem', { name: 'Salir' }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('link', { name: 'Iniciar sesión' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Subir archivos' })).toHaveCount(0);
 });
 
 test('el login muestra el error en el formulario', async ({ page }) => {
