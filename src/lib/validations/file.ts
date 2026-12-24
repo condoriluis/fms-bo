@@ -34,6 +34,14 @@ export const updateFileSchema = z
   })
   .refine((v) => v.name_file !== undefined || v.folder_id !== undefined, 'No hay cambios');
 
+const idsSchema = z.array(idSchema).min(1).max(1000, 'Máximo 1000 archivos a la vez');
+
+export const bulkSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('trash'), ids: idsSchema }),
+  z.object({ action: z.literal('restore'), ids: idsSchema }),
+  z.object({ action: z.literal('move'), ids: idsSchema, folder_id: idSchema.nullable() }),
+]);
+
 export const signUploadSchema = z.object({
   fileName: z
     .string()

@@ -75,6 +75,8 @@ export function useFiles(initial: FilesPageData, initialSearch: string) {
 
   return {
     query,
+    /** Identifica la búsqueda actual. */
+    search,
     setQuery,
     clearFilters: () => setQuery({ ...DEFAULT_QUERY, folderId: query.folderId, sort: query.sort }),
     items: data.items,
@@ -90,11 +92,11 @@ export function useFiles(initial: FilesPageData, initialSearch: string) {
         ...prev,
         items: prev.items.map((f) => (f.id_file === id ? { ...f, ...patch } : f)),
       })),
-    removeItem: (id: number) =>
+    removeItems: (ids: number[]) =>
       setData((prev) => ({
         ...prev,
-        items: prev.items.filter((f) => f.id_file !== id),
-        total: Math.max(0, prev.total - 1),
+        items: prev.items.filter((f) => !ids.includes(f.id_file)),
+        total: Math.max(0, prev.total - ids.length),
       })),
   };
 }

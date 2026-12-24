@@ -377,7 +377,8 @@ test('un USER solo puede ver y copiar, en ambas vistas', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Subir archivos' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Más acciones de Informe.txt' }).click();
     await expect(page.getByRole('menuitem', { name: 'Descargar' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: /Renombrar|Eliminar/ })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: /Seleccionar|Renombrar|Eliminar/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
   }
 });

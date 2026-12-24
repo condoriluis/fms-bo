@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client"
+import { Prisma, PrismaClient } from "@prisma/client"
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient }
 
@@ -11,3 +11,7 @@ export const db =
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db
 
 export { getDbErrorCode, withRetry } from "./db-errors"
+
+/** Se intentó guardar algo en una carpeta que ya no existe. */
+export const isMissingFolder = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003"

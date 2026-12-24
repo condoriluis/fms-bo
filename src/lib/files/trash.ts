@@ -2,6 +2,7 @@ import 'server-only';
 import type { File as FileModel } from '@prisma/client';
 import { db, withRetry } from '@/lib/db';
 import { removeFromStorage, StorageError } from '@/lib/storage/remove';
+import { purgePendingUploads } from './pending-uploads';
 import { TRASH_DAYS } from './types';
 
 const MAX_PER_RUN = 5;
@@ -38,10 +39,11 @@ export async function deleteForever(file: FileModel): Promise<DeleteResult> {
 }
 
 /**
- * Elimina lo que lleva más de 30 días en la papelera. Se llama con after()
+ * Elimina lo que lleva más de 30 días en la papelera y las subidas a medias. Se llama con after()
  * cuando un admin la usa, así que no necesita una tarea programada.
  */
 export async function purgeExpired() {
+  await purgePendingUploads();
   try {
     const where = { deleted_at: { lt: new Date(Date.now() - TRASH_DAYS * DAY) } };
     const total = await db.file.count({ where });

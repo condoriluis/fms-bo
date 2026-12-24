@@ -16,7 +16,7 @@ import {
   RadioGroupItem,
 } from '@/components/ui';
 import { fetchJson } from '@/lib/fetch-json';
-import { fullName, type FileItem } from '@/lib/files/types';
+import { filesLabel, type FileItem } from '@/lib/files/types';
 import { childrenOf, flattenTree, getPlacementIssue, pathTo, type FolderItem } from '@/lib/folders/tree';
 
 const FALLBACK = 'No se pudo completar la acción';
@@ -155,24 +155,23 @@ export function FolderNameDialog({ folder, parent, onClose, onDone }: {
 }
 
 export function MoveDialog({ item, folders, onClose, onDone }: {
-  item: { type: 'file'; file: FileItem } | { type: 'folder'; folder: FolderItem };
+  item: { type: 'files'; files: FileItem[] } | { type: 'folder'; folder: FolderItem };
   folders: FolderItem[];
   onClose: () => void;
   onDone: (target: number | null) => void;
 }) {
-  const current = item.type === 'file' ? item.file.folder_id : item.folder.parent_id;
   const [value, setValue] = useState('');
   const form = useSubmit(
     () =>
-      item.type === 'file'
-        ? send('/api/archivos', 'PATCH', { id_file: item.file.id_file, folder_id: toId(value) })
+      item.type === 'files'
+        ? send('/api/archivos/lote', 'POST', { action: 'move', ids: item.files.map((f) => f.id_file), folder_id: toId(value) })
         : send(`/api/carpetas/${item.folder.id}`, 'PATCH', { parent_id: toId(value) }),
     () => onDone(toId(value))
   );
 
   return (
     <FormDialog
-      title={`Mover «${item.type === 'file' ? fullName(item.file) : item.folder.name}»`}
+      title={`Mover ${item.type === 'folder' ? `«${item.folder.name}»` : filesLabel(item.files)}`}
       description={folders.length ? 'Elige la carpeta de destino. Los enlaces no cambian.' : 'Aún no hay carpetas. Crea una con «Nueva carpeta».'}
       submitLabel="Mover aquí"
       disabled={!value}
@@ -184,7 +183,11 @@ export function MoveDialog({ item, folders, onClose, onDone }: {
           folders={folders}
           value={value}
           onChange={setValue}
-          isDisabled={(id) => id === current || (item.type === 'folder' && getPlacementIssue(folders, item.folder.id, id) !== null)}
+          isDisabled={(id) =>
+            item.type === 'files'
+              ? item.files.every((f) => f.folder_id === id)
+              : id === item.folder.parent_id || getPlacementIssue(folders, item.folder.id, id) !== null
+          }
         />
       )}
     </FormDialog>

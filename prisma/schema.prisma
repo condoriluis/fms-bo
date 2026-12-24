@@ -75,6 +75,19 @@ model LoginAttempt {
   @@map("login_attempts")
 }
 
+/// Subidas empezadas que aún no están en `files`
+model PendingUpload {
+  id               Int      @id @default(autoincrement())
+  name_folder_file String   @db.VarChar(20)
+  url_file         String
+  match_key        String
+  id_mailchimp     Int?
+  created_at       DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([created_at])
+  @@map("pending_uploads")
+}
+
 enum UserRole {
   ADMIN
   USER

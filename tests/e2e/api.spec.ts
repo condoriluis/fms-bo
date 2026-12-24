@@ -23,6 +23,7 @@ const WRITE_ROUTES: Array<[string, string]> = [
   ['DELETE', '/api/archivos/2147483647'],
   ['DELETE', '/api/archivos/2147483647?definitivo=1'],
   ['POST', '/api/archivos/2147483647/restaurar'],
+  ['POST', '/api/archivos/lote'],
   ['POST', '/api/carpetas'],
   ['PATCH', '/api/carpetas/2147483647'],
   ['DELETE', '/api/carpetas/2147483647'],

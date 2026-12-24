@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
+import { trackUpload } from '@/lib/files/pending-uploads';
 import { readUpload } from '@/lib/storage/read-upload';
 
 export async function POST(req: NextRequest) {
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
       throw new Error(data.detail || 'Error uploading file to Mailchimp');
     }
 
+    await trackUpload({ name_folder_file: 'Mailchimp', url_file: data.full_size_url, id_mailchimp: data.id });
     return NextResponse.json({ id: data.id, url: data.full_size_url });
    
   } catch (err) {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { v2 as cloudinary } from 'cloudinary';
 import { requireUser } from '@/lib/auth-guard';
 import { parseBody } from '@/lib/api';
+import { trackUpload } from '@/lib/files/pending-uploads';
 import { buildStorageKey } from '@/lib/storage/key';
 import { getProvider } from '@/lib/storage/providers';
 import { getUploadIssue } from '@/lib/storage/rules';
@@ -45,6 +46,12 @@ export async function POST(req: NextRequest) {
       apiSecret
     );
 
+    await trackUpload({
+      name_folder_file: 'Cloudinary',
+      url_file: `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/files/${publicId}`,
+      // La URL final añade la versión y la extensión
+      match_key: `/files/${publicId}`,
+    });
     return NextResponse.json({ signature, timestamp, apiKey, cloudName, publicId, resourceType });
   } catch (error) {
     console.error('[cloudinary]', error);

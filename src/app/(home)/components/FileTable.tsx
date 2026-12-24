@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { FileActions, type FileHandlers } from './FileActions';
 import { FileThumbnail, isProcessing } from './FileThumbnail';
 import { FolderTag } from './FolderTag';
+import { SelectAll, SelectFile } from './Selection';
 
 interface FileTableProps extends FileHandlers {
   items: FileItem[];
@@ -43,12 +44,16 @@ function SortHeader({ label, asc, desc, first, sort, onSort, className }: SortHe
 
 /** En móvil la tabla se reduce a una columna de dos líneas; no hay una vista aparte. */
 export function FileTable({ items, sort, onSort, ...handlers }: FileTableProps) {
+  const { selection, canEdit } = handlers;
+  // En móvil las casillas solo aparecen al empezar a seleccionar, para no quitar sitio al nombre
+  const boxClass = selection.selected.length ? 'w-11 pl-1' : 'w-11 pl-1 max-md:hidden';
   return (
     <div className="rounded-lg border bg-card">
       <table className="w-full text-sm md:table-fixed">
         <caption className="sr-only">Lista de archivos</caption>
         <thead className="z-10 bg-card text-left text-muted-foreground shadow-[0_1px_0_var(--border)] max-md:sr-only md:sticky md:top-14 [&_th:first-child]:rounded-tl-lg [&_th:last-child]:rounded-tr-lg">
           <tr>
+            {canEdit && <th scope="col" className={boxClass}><SelectAll total={items.length} selection={selection} /></th>}
             <SortHeader label="Nombre" asc="nombre" desc="nombre-desc" first="nombre" sort={sort} onSort={onSort} />
             <th scope="col" className="w-36 px-3 font-medium max-md:w-0">Origen</th>
             <SortHeader
@@ -64,7 +69,8 @@ export function FileTable({ items, sort, onSort, ...handlers }: FileTableProps) 
         </thead>
         <tbody>
           {items.map((file) => (
-            <tr key={file.id_file} className="border-b last:border-0 hover:bg-muted/40">
+            <tr key={file.id_file} className={cn('border-b last:border-0 hover:bg-muted/40', selection.has(file.id_file) && 'bg-muted/60')}>
+              {canEdit && <td className={boxClass}><SelectFile file={file} selection={selection} /></td>}
               <td className="px-3 py-2 max-md:w-full max-md:max-w-0">
                 <button
                   type="button"
