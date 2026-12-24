@@ -17,6 +17,8 @@ export async function fetchJson<T>(url: string, init: RequestInit, fallback: str
     throw new RequestError('No hay conexión con el servidor. Revisa tu red e inténtalo de nuevo.', 0);
   }
   const body = await res.json().catch(() => null);
-  if (!res.ok) throw new RequestError(body?.error || fallback, res.status);
+  // Cancelar durante la lectura también deja el cuerpo sin datos
+  init.signal?.throwIfAborted();
+  if (!res.ok || body === null) throw new RequestError(body?.error || fallback, res.status);
   return body as T;
 }

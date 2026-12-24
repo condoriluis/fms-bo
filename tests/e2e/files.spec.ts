@@ -60,7 +60,10 @@ test.beforeEach(async ({ page }) => {
     if (m.type() === 'error' && /hydrat|nested|React|Warning/i.test(m.text())) consoleErrors.push(m.text());
   });
 });
-test.afterEach(() => expect(consoleErrors).toEqual([]));
+test.afterEach(async ({ page }) => {
+  expect(consoleErrors).toEqual([]);
+  await expect(page.getByText('Algo salió mal')).toHaveCount(0);
+});
 test.afterAll(() => db.$disconnect());
 
 test('el listado exige iniciar sesión', async ({ page }) => {
@@ -269,6 +272,8 @@ test('búsqueda, filtros en la URL, orden y "Mostrar más"', async ({ page }) =>
   await expect(rows(page)).toHaveCount(32);
   await expect(more).toHaveCount(0);
   await expect(row(page, 'Suelto')).toBeVisible();
+  await rows(page).last().scrollIntoViewIfNeeded();
+  await expect(page.getByRole('columnheader', { name: 'Nombre' })).toBeInViewport();
 
   const search = page.getByRole('searchbox', { name: 'Buscar archivos' });
   await page.keyboard.press('/');
@@ -301,6 +306,16 @@ test('búsqueda, filtros en la URL, orden y "Mostrar más"', async ({ page }) =>
   await page.keyboard.press('Escape');
   await expect(page.getByText('31 resultados')).toBeVisible();
   await page.getByRole('button', { name: 'Limpiar todo' }).click();
+
+  // Cambios muy seguidos: cada uno cancela la petición anterior a medias
+  await page.evaluate(async () => {
+    const sort = document.querySelector<HTMLElement>('thead button')!;
+    for (let i = 0; i < 60; i++) {
+      sort.click();
+      await new Promise((resolve) => setTimeout(resolve, i % 12));
+    }
+  });
+  await page.getByRole('columnheader', { name: 'Modificado' }).getByRole('button').click();
 
   await page.getByRole('columnheader', { name: 'Nombre' }).getByRole('button').click();
   await expect(page.getByRole('columnheader', { name: 'Nombre' })).toHaveAttribute('aria-sort', 'ascending');

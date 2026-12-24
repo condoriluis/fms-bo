@@ -47,8 +47,8 @@ export function FileTable({ items, sort, onSort, ...handlers }: FileTableProps) 
     <div className="rounded-lg border bg-card">
       <table className="w-full text-sm md:table-fixed">
         <caption className="sr-only">Lista de archivos</caption>
-        <thead className="text-left text-muted-foreground max-md:sr-only">
-          <tr className="border-b">
+        <thead className="z-10 bg-card text-left text-muted-foreground shadow-[0_1px_0_var(--border)] max-md:sr-only md:sticky md:top-14 [&_th:first-child]:rounded-tl-lg [&_th:last-child]:rounded-tr-lg">
+          <tr>
             <SortHeader label="Nombre" asc="nombre" desc="nombre-desc" first="nombre" sort={sort} onSort={onSort} />
             <th scope="col" className="w-36 px-3 font-medium max-md:w-0">Origen</th>
             <SortHeader
