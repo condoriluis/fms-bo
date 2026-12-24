@@ -1,6 +1,6 @@
 import { MetadataRoute } from 'next';
 
-// Aplicación privada: no debe aparecer en buscadores
+// El listado se ve sin sesión, pero no debe aparecer en buscadores
 export default function robots(): MetadataRoute.Robots {
   return { rules: { userAgent: '*', disallow: '/' } };
 }

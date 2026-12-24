@@ -1,7 +1,7 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { db } from '@/lib/db';
+import { db, withRetry } from '@/lib/db';
 
 export interface CurrentUser {
   id: number;
@@ -24,10 +24,9 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   const id = Number(session?.user?.id);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
 
-  const user = await db.user.findUnique({
-    where: { id },
-    select: { id: true, role: true, active: true },
-  });
+  const user = await withRetry(() =>
+    db.user.findUnique({ where: { id }, select: { id: true, role: true, active: true } })
+  );
   return user?.active ? { id: user.id, role: user.role } : null;
 }
 

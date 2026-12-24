@@ -49,27 +49,47 @@ export function Header({ user }: { user: { name: string; role?: string } | null 
           <span className="md:hidden">FMS</span>
         </Link>
 
-        {user && (
+        <div className="flex min-w-0 items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="min-w-0 max-md:h-11" aria-label={`Menú de ${user.name}`}>
-                <span className="max-w-40 truncate">{user.name}</span>
-                <ChevronDown className="opacity-60" />
-              </Button>
+              {user ? (
+                <Button variant="ghost" className="min-w-0 max-md:h-11" aria-label={`Menú de ${user.name}`}>
+                  <span className="max-w-40 truncate">{user.name}</span>
+                  <ChevronDown className="opacity-60" />
+                </Button>
+              ) : (
+                <Button variant="ghost" size="icon" className="max-md:size-11" aria-label="Tema">
+                  <Sun className="dark:hidden" />
+                  <Moon className="hidden dark:block" />
+                </Button>
+              )}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-56">
-              <DropdownMenuLabel>{user.role === 'ADMIN' ? 'Administrador' : 'Usuario'}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
+              {user && (
+                <>
+                  <DropdownMenuLabel>{user.role === 'ADMIN' ? 'Administrador' : 'Usuario'}</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <DropdownMenuRadioGroup value={mounted ? theme : undefined} onValueChange={setTheme}>
                 {THEMES.map(({ value, label, icon: Icon }) => (
                   <DropdownMenuRadioItem key={value} value={value}><Icon /> {label}</DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={logout}><LogOut /> Salir</DropdownMenuItem>
+              {user && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={logout}><LogOut /> Salir</DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
+          {!user && (
+            <Button asChild variant="outline" className="max-md:h-11">
+              <Link href="/login">Iniciar sesión</Link>
+            </Button>
+          )}
+        </div>
       </div>
     </header>
   );

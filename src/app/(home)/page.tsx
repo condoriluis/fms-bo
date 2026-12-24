@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
-import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { DbUnavailable } from '@/components/db-unavailable';
 import { getCurrentUser } from '@/lib/auth-guard';
+import { getDbErrorCode } from '@/lib/db';
 import { listFiles } from '@/lib/files/list';
 import { parseFilesQuery, toSearchParams } from '@/lib/files/query';
 import { hydrateVimeoThumbnails } from '@/lib/files/vimeo-thumbnails';
@@ -21,20 +21,19 @@ async function load(searchParams: SearchParams) {
   const query = parseFilesQuery(params);
   try {
     const user = await getCurrentUser();
-    const page = user ? await listFiles(query) : null;
+    const page = await listFiles(query);
     return { ok: true, user, page, search: toSearchParams(query).toString() } as const;
   } catch (error) {
     console.error('[archivos]', error);
-    return { ok: false } as const;
+    return { ok: false, code: getDbErrorCode(error) } as const;
   }
 }
 
 export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
   const result = await load(searchParams);
-  if (!result.ok) return <DbUnavailable />;
+  if (!result.ok) return <DbUnavailable code={result.code} />;
 
   const { user, page, search } = result;
-  if (!user || !page) redirect('/login');
   after(() => hydrateVimeoThumbnails(page.items));
 
   return (
@@ -43,7 +42,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         initialPage={page}
         initialSearch={search}
         providers={getAvailableProviders()}
-        isAdmin={user.role === 'ADMIN'}
+        isAdmin={user?.role === 'ADMIN'}
       />
     </Suspense>
   );

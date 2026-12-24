@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { db } from "@/lib/db"
+import { db, getDbErrorCode } from "@/lib/db"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -17,7 +17,7 @@ export async function GET() {
   } catch (error) {
     console.error("Health check error:", error)
     return NextResponse.json(
-      { status: "error", timestamp: new Date().toISOString() },
+      { status: "error", code: getDbErrorCode(error), timestamp: new Date().toISOString() },
       { status: 503, headers: { "Cache-Control": "no-store" } }
     )
   }

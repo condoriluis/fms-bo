@@ -19,7 +19,7 @@ export default async function LoginPage() {
   return (
     <AuthCard
       title="Iniciar sesión"
-      description="Entra para ver los archivos"
+      description="Entra para subir y administrar archivos"
       footer={hasAdmin ? undefined : { text: '¿Primera vez?', href: '/register', link: 'Crea el administrador' }}
     >
       <LoginForm />
