@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui';
+import { thumbnailUrls } from '@/lib/files/thumbnail';
 import { fileDate, fullName, type FileItem } from '@/lib/files/types';
 import { formatBytes, formatDateTime } from '@/lib/format';
 import { vimeoPlayerUrl } from '@/lib/vimeo';
@@ -64,7 +65,7 @@ function Preview({ file, onSize }: { file: FileItem; onSize: (size: string) => v
     );
   }
   if (mime.startsWith('video/')) {
-    return <video src={url} controls onError={failed} className="max-h-[60vh] max-w-full" />;
+    return <video src={url} poster={thumbnailUrls(file, 1280)[0]} controls onError={failed} className="max-h-[60vh] max-w-full" />;
   }
   if (mime.startsWith('audio/')) {
     return (

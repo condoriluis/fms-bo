@@ -40,7 +40,7 @@ test('papelera: deshacer, restaurar y eliminar definitivamente', async ({ page, 
   await visitor.goto('/');
   await expect(rows(visitor)).toHaveCount(1);
   await visitor.goto('/?q=Uno');
-  await expect(visitor.getByText('No hay resultados')).toBeVisible();
+  await expect(visitor.locator('#contenido').getByText('No hay resultados')).toBeVisible();
   await visitor.goto('/papelera');
   await expect(visitor).toHaveURL(/\/login$/);
   await visitor.close();
