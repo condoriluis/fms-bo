@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckSquare, Copy, Download, ExternalLink, Eye, FolderInput, MoreVertical, Pencil, Share2, Trash2 } from 'lucide-react';
+import { CheckSquare, Code, Copy, Download, ExternalLink, Eye, FolderInput, MoreVertical, Pencil, Share2, Trash2 } from 'lucide-react';
 import {
   Button,
   DropdownMenu,
@@ -9,9 +9,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui';
+import { toHtml } from '@/lib/files/embed';
 import { fullName, type FileItem } from '@/lib/files/types';
 import type { Selection } from '../hooks/useSelection';
-import { copyText } from '../utils';
+import { copyText, downloadFile } from '../utils';
 
 export interface FileHandlers {
   selection: Selection;
@@ -21,6 +22,16 @@ export interface FileHandlers {
   onMove: (file: FileItem) => void;
   onDelete: (file: FileItem) => void;
 }
+
+/** En Vimeo el enlace es una página, no el video. */
+export const canDownload = (file: FileItem) => file.name_folder_file !== 'Vimeo';
+
+/** Teclas sobre el archivo enfocado: F2 renombra y Supr elimina, con confirmación. */
+export const fileKeys = (file: FileItem, { canEdit, onRename, onDelete }: FileHandlers) => (event: React.KeyboardEvent) => {
+  if (!canEdit) return;
+  if (event.key === 'F2') onRename(file);
+  if (event.key === 'Delete') onDelete(file);
+};
 
 export function FileActions({ file, selection, canEdit, onPreview, onRename, onMove, onDelete }: { file: FileItem } & FileHandlers) {
   const name = fullName(file);
@@ -53,10 +64,13 @@ export function FileActions({ file, selection, canEdit, onPreview, onRename, onM
               <ExternalLink /> Abrir en otra pestaña
             </a>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <a href={file.url_file} download={name} target="_blank" rel="noopener noreferrer">
+          {canDownload(file) && (
+            <DropdownMenuItem onSelect={() => void downloadFile(file)}>
               <Download /> Descargar
-            </a>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={() => void copyText(toHtml(file), 'HTML copiado', 'No se pudo copiar')}>
+            <Code /> Copiar como HTML
           </DropdownMenuItem>
           {canShare && (
             <DropdownMenuItem

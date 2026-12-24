@@ -10,12 +10,14 @@ Plataforma web para la gestión y almacenamiento de archivos con múltiples prov
 | NextAuth v5 + bcrypt | Autenticación con JWT |
 | Prisma ORM + PostgreSQL | Base de datos (Supabase) |
 | Tailwind CSS v4 + shadcn/ui | Estilos y componentes |
-| AWS S3 / Cloudinary / Mailchimp | Almacenamiento de archivos |
+| AWS S3 / Cloudinary / Mailchimp / Vimeo | Almacenamiento de archivos |
 | react-hook-form + zod | Formularios y validación |
 | sonner | Notificaciones |
 | next-themes | Tema claro / oscuro |
 
 ## Instalación
+
+Requiere Node 20.9 o superior y PostgreSQL.
 
 ```bash
 git clone https://github.com/condoriluis/fms-bo.git
@@ -25,6 +27,8 @@ cp .env.example .env   # Configurar variables de entorno
 npx prisma migrate deploy   # Crea las tablas en una base de datos vacía
 npm run dev
 ```
+
+Abre `/register` para crear el administrador.
 
 ## Base de datos
 
@@ -43,13 +47,37 @@ En producción se aplican solas: el build de Vercel ejecuta `scripts/migrate-on-
 
 No usar `prisma db push` ni `prisma migrate reset` en producción.
 
+## Administrador
+
+Hay **un solo administrador**, que se crea en `/register`. Después esa página deja de existir. Los archivos se ven sin iniciar sesión; el login solo hace falta para gestionarlos.
+
+Si olvida la contraseña, puede elegir otra en `/recuperar` con su email y el valor de `SETUP_TOKEN`.
+
 ## Variables de entorno
 
-Ver `.env.example` para todas las variables requeridas. Incluye conexión a PostgreSQL, claves de AWS S3, Cloudinary, Mailchimp, Vimeo y `AUTH_SECRET`.
+| Variable | Necesaria | Uso |
+|---|---|---|
+| `DATABASE_URL`, `DIRECT_URL` | Sí | PostgreSQL. La segunda, sin pooler, es para las migraciones |
+| `AUTH_SECRET` | Sí | Firma de las sesiones |
+| `SETUP_TOKEN` | En producción | Registrar al administrador y recuperar su acceso. Mínimo 16 caracteres al azar |
+| `NEXT_PUBLIC_SITE_URL` | No | Dirección pública del sitio |
+| `AWS_REGION`, `AWS_BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Para S3 | |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Para Cloudinary | |
+| `MAILCHIMP_API_KEY` | Para Mailchimp | |
+| `VIMEO_ACCESS_TOKEN` | Para Vimeo | Permisos de subir, editar y eliminar videos |
+| `ENABLE_SERVER_STORAGE` | No | Guardar en el propio servidor; solo funciona con `npm run dev` |
 
-`SETUP_TOKEN` se pide al registrar el primer administrador. En producción es obligatorio; si ya hay un administrador, no hace falta.
+Solo se puede subir a los proveedores que tengan sus credenciales configuradas.
 
-Solo se puede subir a los proveedores que tengan sus credenciales configuradas. El almacenamiento local ("Server") está desactivado salvo con `ENABLE_SERVER_STORAGE=true`, y solo funciona con `npm run dev`.
+## Proveedores
+
+| Proveedor | Máximo por archivo |
+|---|---|
+| AWS S3, Vimeo | 2 GB |
+| Cloudinary | 100 MB |
+| Mailchimp | 4 MB en Vercel, 10 MB en un servidor propio |
+
+El navegador sube directamente a S3, así que el bucket necesita CORS: `PUT` desde el dominio de la app con las cabeceras que envía la subida (`*` si no se quieren enumerar). Añadir `GET` permite que **Descargar** guarde el archivo; sin él, se abre en otra pestaña.
 
 ## Scripts
 
@@ -62,8 +90,6 @@ Solo se puede subir a los proveedores que tengan sus credenciales configuradas. 
 | `npm run typecheck` | Comprobar tipos |
 | `npm test` | Tests de unidad |
 | `npm run test:e2e` | Tests en navegador, después de `npm run build`. **Vacían** la base de `TEST_DATABASE_URL`, cuyo nombre debe terminar en `_test` y tener las migraciones aplicadas |
-| `npm run format` | Formatear código |
-| `npm run db:seed` | Poblar base de datos |
 
 ## Licencia
 

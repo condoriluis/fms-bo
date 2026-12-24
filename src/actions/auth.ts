@@ -5,15 +5,17 @@ import { z } from 'zod'
 import {
   changePasswordSchema,
   loginSchema,
+  recoverSchema,
   registerSchema,
   type ChangePasswordInput,
+  type RecoverInput,
 } from '@/lib/validations/auth'
 import { getIp, signIn, RATE_LIMITED } from '@/lib/auth'
-import { isValidSetupToken } from '@/lib/setup-token'
+import { isRecoveryEnabled, isValidSetupToken } from '@/lib/setup-token'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth-guard'
 import { clearAttempts, registerAttempt } from '@/lib/login-throttle'
-import { changePassword } from '@/lib/users'
+import { changePassword, resetAdminPassword } from '@/lib/users'
 import { headers } from 'next/headers'
 import { CredentialsSignin } from 'next-auth'
 
@@ -101,6 +103,38 @@ export async function registerAction(values: z.infer<typeof registerSchema>) {
   }
 }
 
+/** Cambiar la contraseña anula todas las sesiones, también la actual: se abre una nueva. */
+async function openSession(email: string, password: string, ip: string) {
+  // Los fallos con la contraseña anterior no deben impedir entrar con la nueva
+  await clearAttempts(email, ip)
+  return signIn('credentials', { email, password, redirect: false }).then(
+    (result) => !result?.error,
+    () => false
+  )
+}
+
+/** El administrador perdió su contraseña: demuestra que controla el servidor con SETUP_TOKEN. */
+export async function recoverAction(values: RecoverInput) {
+  const parsed = recoverSchema.safeParse(values)
+  if (!parsed.success) return { error: 'Campos inválidos' }
+  if (!isRecoveryEnabled()) return { error: 'La recuperación no está disponible' }
+
+  try {
+    const { email, setupToken, password } = parsed.data
+    const ip = getIp(await headers())
+    const attempt = `recuperar:${email}`
+    if (!(await registerAttempt(attempt, ip))) return { error: TOO_MANY }
+    // El mismo mensaje en ambos casos, para no revelar qué emails existen
+    const account = isValidSetupToken(setupToken) ? await resetAdminPassword(email, password) : null
+    if (!account) return { error: 'El email o el código no son correctos' }
+    await clearAttempts(attempt, ip)
+    return { success: true, signedIn: await openSession(account, password, ip) }
+  } catch (error) {
+    console.error('[recuperar]', error)
+    return { error: 'No se pudo cambiar la contraseña. Inténtalo de nuevo.' }
+  }
+}
+
 export async function changePasswordAction(values: ChangePasswordInput) {
   const parsed = changePasswordSchema.safeParse(values)
   if (!parsed.success) return { error: 'Campos inválidos' }
@@ -113,13 +147,7 @@ export async function changePasswordAction(values: ChangePasswordInput) {
     if (!(await registerAttempt(user.email, ip))) return { error: TOO_MANY }
     const { current, password } = parsed.data
     if (!(await changePassword(user.id, current, password))) return { error: 'La contraseña actual no es correcta' }
-    await clearAttempts(user.email, ip)
-    // Al cambiarla se anulan todas las sesiones, también esta: se abre una nueva
-    const signedIn = await signIn('credentials', { email: user.email, password, redirect: false }).then(
-      (result) => !result?.error,
-      () => false
-    )
-    return { success: true, signedIn }
+    return { success: true, signedIn: await openSession(user.email, password, ip) }
   } catch (error) {
     console.error('[cuenta]', error)
     return { error: 'No se pudo cambiar la contraseña. Inténtalo de nuevo.' }

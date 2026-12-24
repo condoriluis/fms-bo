@@ -3,7 +3,7 @@ import { fileDate, fullName, type FileItem } from '@/lib/files/types';
 import type { SortKey } from '@/lib/files/query';
 import { formatBytes, formatDate, formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { FileActions, type FileHandlers } from './FileActions';
+import { FileActions, fileKeys, type FileHandlers } from './FileActions';
 import { FileThumbnail, isProcessing } from './FileThumbnail';
 import { FolderTag } from './FolderTag';
 import { SelectAll, SelectFile } from './Selection';
@@ -76,9 +76,7 @@ export function FileTable({ items, sort, onSort, ...handlers }: FileTableProps) 
                   type="button"
                   data-file-id={file.id_file}
                   onClick={() => handlers.onPreview(file)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'F2' && handlers.canEdit) handlers.onRename(file);
-                  }}
+                  onKeyDown={fileKeys(file, handlers)}
                   title={fullName(file)}
                   className="flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >

@@ -14,17 +14,9 @@
     "preview": "next build && next start",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write --cache './src/**/*.{ts,tsx,js,jsx,json}'",
-    "build:registry:internal": "tsx --tsconfig ./tsconfig.scripts.json ./src/scripts/build-registry.mts",
-    "build:registry:external": "shadcn build ./src",
-    "build:registry": "pnpm run build:registry:internal && pnpm run build:registry:external",
-    "db:seed": "tsx prisma/seed.ts",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",
@@ -63,8 +55,6 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "15.3.0",
-    "lint-staged": "^16.0.0",
-    "prettier-plugin-tailwindcss": "^0.6.11",
     "prisma": "^6.19.3",
     "tailwindcss": "^4",
     "tsx": "^4.19.4",

@@ -46,3 +46,12 @@ export async function fetchVimeoThumbnail(videoId: string): Promise<string | nul
     return null
   }
 }
+
+/** Dirección del reproductor para incrustar, o null si no es un video de Vimeo. */
+export function vimeoPlayerUrl(url: string): string | null {
+  const id = parseVimeoId(url);
+  if (!id) return null;
+  // Los videos no listados llevan un código en el enlace
+  const hash = /vimeo\.com\/\d+\/([0-9a-z]+)/i.exec(url)?.[1];
+  return `https://player.vimeo.com/video/${id}${hash ? `?h=${hash}` : ''}`;
+}
