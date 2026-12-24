@@ -37,10 +37,9 @@ npx prisma migrate dev
 En producción se aplican solas: el build de Vercel ejecuta `scripts/migrate-on-deploy.mjs` antes de publicar.
 
 - La primera vez comprueba que las tablas existentes tienen la estructura esperada.
-- Si hay diferencias o no puede conectar, no toca la base de datos y publica igual. El log del build lo indica con `[migraciones] NO APLICADAS` y el motivo.
-- Si falla la propia migración, el despliegue se cancela y sigue publicada la versión anterior.
+- Si hay diferencias, no puede conectar o la migración falla, el despliegue se cancela y sigue publicada la versión anterior. El log del build lo indica con `[migraciones]` y el motivo.
 - Los despliegues de prueba (Preview) no modifican la base de datos.
-- El código debe funcionar también sin las migraciones pendientes, y cada migración debe ser compatible con la versión ya publicada.
+- Cada migración debe ser compatible con la versión ya publicada, que sigue funcionando mientras se aplica.
 
 No usar `prisma db push` ni `prisma migrate reset` en producción.
 

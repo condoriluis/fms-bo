@@ -20,8 +20,27 @@ model File {
   id_mailchimp          Int?
   date_created_file     DateTime  @default(now())
   date_updated_file     DateTime?
+  /// En la papelera desde esta fecha
+  deleted_at            DateTime? @db.Timestamptz(3)
+  folder_id             Int?
+  folder                Folder?   @relation(fields: [folder_id], references: [id], onDelete: Restrict)
 
+  @@index([folder_id])
+  @@index([deleted_at])
   @@map("files")
+}
+
+model Folder {
+  id         Int      @id @default(autoincrement())
+  name       String   @db.VarChar(100)
+  parent_id  Int?
+  parent     Folder?  @relation("tree", fields: [parent_id], references: [id], onDelete: Restrict)
+  children   Folder[] @relation("tree")
+  files      File[]
+  created_at DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([parent_id])
+  @@map("folders")
 }
 
 model User {

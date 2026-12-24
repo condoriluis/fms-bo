@@ -10,6 +10,8 @@ export const MAX_PAGE_SIZE = 100;
 
 export class InvalidCursorError extends Error {}
 
+// Con columnas explícitas, añadir otras no rompe las consultas ya preparadas
+const COLUMNS = Prisma.raw(Object.values(Prisma.FileScalarFieldEnum).join(', '));
 const DATE = Prisma.sql`COALESCE(date_updated_file, date_created_file)`;
 const NAME = Prisma.sql`name_file COLLATE "es-x-icu"`;
 const SIZE = Prisma.sql`size_file`;
@@ -79,7 +81,7 @@ export async function listFiles(query: FilesQuery, cursor?: string | null, limit
     Promise.all([
       // Una fila de más indica si hay otra página
       db.$queryRaw<Array<FileModel & { sort_key: string }>>`
-        SELECT *, (${by})::text AS sort_key FROM files
+        SELECT ${COLUMNS}, (${by})::text AS sort_key FROM files
         WHERE ${where} ${after}
         ORDER BY ${by} ${direction}, id_file ${direction}
         LIMIT ${limit + 1}`,

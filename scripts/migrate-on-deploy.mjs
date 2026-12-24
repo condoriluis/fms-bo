@@ -1,8 +1,7 @@
 /**
  * Aplica las migraciones pendientes durante el build de producción en Vercel.
- * - Si no puede conectar o la estructura no es la esperada, avisa y no toca la
- *   base de datos: la app debe funcionar también sin las migraciones pendientes.
- * - Si falla la migración, cancela el despliegue y sigue la versión anterior.
+ * El código publicado necesita esas migraciones: si no se pueden aplicar,
+ * cancela el despliegue y sigue publicada la versión anterior.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -14,9 +13,9 @@ const BASELINE_SCHEMA = `prisma/migrations/${BASELINE}/schema.prisma`;
 
 if (process.env.VERCEL_ENV !== 'production') process.exit(0);
 
-function skip(message) {
-  console.warn(`\n[migraciones] NO APLICADAS. ${message}\n[migraciones] La base de datos no ha cambiado y el despliegue continúa.\n`);
-  process.exit(0);
+function fail(message) {
+  console.error(`\n[migraciones] NO APLICADAS. ${message}\n[migraciones] La base de datos no ha cambiado. Se cancela el despliegue y sigue la versión anterior.\n`);
+  process.exit(1);
 }
 
 /** DIRECT_URL y, por si solo admite IPv6 (Vercel no), el pooler de Supabase en modo sesión. */
@@ -54,7 +53,7 @@ async function readState(url) {
 
 async function connect() {
   const urls = candidateUrls();
-  if (!urls.length) skip('Falta DIRECT_URL.');
+  if (!urls.length) fail('Falta DIRECT_URL.');
   for (const url of urls) {
     try {
       return { url, ...(await readState(url)) };
@@ -62,7 +61,7 @@ async function connect() {
       console.warn(`[migraciones] Sin conexión con ${new URL(url).host} (${error.errorCode ?? error.code ?? error.message.trim().split('\n').pop()})`);
     }
   }
-  return skip('No se pudo conectar con la base de datos.');
+  return fail('No se pudo conectar con la base de datos.');
 }
 
 function prisma(url, args, options = {}) {
@@ -81,7 +80,7 @@ function findDrift(url) {
     '--from-schema-datasource', SCHEMA,
     '--to-schema-datamodel', BASELINE_SCHEMA,
   ]);
-  if (status !== 0) skip(`No se pudo comparar la base de datos.\n${stderr}`);
+  if (status !== 0) fail(`No se pudo comparar la base de datos.\n${stderr}`);
 
   const ownNames = [...readFileSync(SCHEMA, 'utf8').matchAll(/@@map\("(\w+)"\)/g)].map((m) => `"${m[1]}"`);
   return stdout
@@ -95,9 +94,9 @@ const { url, needsBaseline } = await connect();
 
 if (needsBaseline) {
   const drift = findDrift(url);
-  if (drift) skip(`La base de datos no coincide con la estructura esperada. Diferencias:\n\n${drift}`);
+  if (drift) fail(`La base de datos no coincide con la estructura esperada. Diferencias:\n\n${drift}`);
   const { status } = prisma(url, ['migrate', 'resolve', '--applied', BASELINE], { stdio: 'inherit' });
-  if (status !== 0) skip('No se pudo registrar la estructura inicial.');
+  if (status !== 0) fail('No se pudo registrar la estructura inicial.');
 }
 
 const { status } = prisma(url, ['migrate', 'deploy'], { stdio: 'inherit' });
