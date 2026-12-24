@@ -5,6 +5,7 @@ import { FileArchive, File as FileIcon, FileText, Film, Image as ImageIcon, Musi
 import { formatByMime } from '@/lib/storage/formats';
 import { thumbnailUrls } from '@/lib/files/thumbnail';
 import type { FileItem } from '@/lib/files/types';
+import type { Cover } from '@/lib/folders/tree';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<string, { icon: LucideIcon; color: string }> = {
@@ -52,14 +53,16 @@ function VideoFrame({ url, onError, className }: { url: string; onError: () => v
 const RECENT_MS = 60 * 60 * 1000;
 
 interface FileThumbnailProps {
-  file: FileItem;
+  file: Cover;
   size: number;
   fit?: 'cover' | 'contain';
   className?: string;
   iconClassName?: string;
+  /** Sin el símbolo de reproducción en los videos. */
+  plain?: boolean;
 }
 
-export function FileThumbnail({ file, size, fit = 'cover', className, iconClassName }: FileThumbnailProps) {
+export function FileThumbnail({ file, size, fit = 'cover', className, iconClassName, plain }: FileThumbnailProps) {
   const [failures, setFailures] = useState(0);
   const isVideo = file.type_file.startsWith('video/');
   const sources = thumbnailUrls(file, size);
@@ -92,7 +95,7 @@ export function FileThumbnail({ file, size, fit = 'cover', className, iconClassN
       ) : (
         <MimeIcon mime={file.type_file} className={iconClassName} />
       )}
-      {isVideo && (src || fromVideo) && (
+      {!plain && isVideo && (src || fromVideo) && (
         <span className="absolute flex size-1/2 max-h-10 max-w-10 items-center justify-center rounded-full bg-black/60 text-white">
           <Play aria-hidden className="size-1/2 fill-current" />
         </span>

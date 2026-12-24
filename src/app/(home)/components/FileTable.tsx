@@ -6,12 +6,14 @@ import { cn } from '@/lib/utils';
 import { FileActions, fileKeys, type FileHandlers } from './FileActions';
 import { FileThumbnail, isProcessing } from './FileThumbnail';
 import { FolderTag } from './FolderTag';
+import { Place } from './Folders';
 import { SelectAll, SelectFile } from './Selection';
 
 interface FileTableProps extends FileHandlers {
   items: FileItem[];
   sort: SortKey;
   onSort: (sort: SortKey) => void;
+  placeOf: (file: FileItem) => string | undefined;
 }
 
 interface SortHeaderProps {
@@ -43,7 +45,7 @@ function SortHeader({ label, asc, desc, first, sort, onSort, className }: SortHe
 }
 
 /** En móvil la tabla se reduce a una columna de dos líneas; no hay una vista aparte. */
-export function FileTable({ items, sort, onSort, ...handlers }: FileTableProps) {
+export function FileTable({ items, sort, onSort, placeOf, ...handlers }: FileTableProps) {
   const { selection, canEdit } = handlers;
   // En móvil las casillas solo aparecen al empezar a seleccionar, para no quitar sitio al nombre
   const boxClass = selection.selected.length ? 'w-11 pl-1' : 'w-11 pl-1 max-md:hidden';
@@ -88,6 +90,7 @@ export function FileTable({ items, sort, onSort, ...handlers }: FileTableProps) 
                         {file.extension_file && `.${file.extension_file.replace(/^\./, '')}`}
                       </span>
                     </span>
+                    <span className="max-md:hidden"><Place name={placeOf(file)} /></span>
                     {isProcessing(file) && <span className="text-xs text-muted-foreground">Vimeo lo está procesando</span>}
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground md:hidden">
                       <FolderTag folder={file.name_folder_file} />

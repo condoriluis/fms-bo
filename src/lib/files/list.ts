@@ -11,7 +11,7 @@ export const MAX_PAGE_SIZE = 100;
 
 export class InvalidCursorError extends Error {}
 
-const DATE = Prisma.sql`COALESCE(date_updated_file, date_created_file, 'epoch')::timestamp`;
+export const DATE = Prisma.sql`COALESCE(date_updated_file, date_created_file, 'epoch')::timestamp`;
 const NAME = Prisma.sql`name_file COLLATE "es-x-icu"`;
 
 const dateKey = z.string().regex(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?$/);
@@ -54,10 +54,11 @@ export async function listFiles(query: FilesQuery, cursor?: string | null, limit
   const { by, type, key, desc } = SORT_SQL[query.sort];
   const filters: Prisma.Sql[] = [Prisma.sql`deleted_at IS NULL`];
 
-  if (!hasFilters(query)) {
-    filters.push(query.folderId ? Prisma.sql`folder_id = ${query.folderId}` : Prisma.sql`folder_id IS NULL`);
+  // En la raíz se ven todos, estén o no en una carpeta
+  if (query.folderId && !hasFilters(query)) {
+    filters.push(Prisma.sql`folder_id = ${query.folderId}`);
   } else if (query.folderId) {
-    // Buscar dentro de una carpeta incluye sus subcarpetas; en la raíz, todo
+    // Buscar dentro de una carpeta incluye sus subcarpetas
     filters.push(Prisma.sql`folder_id IN (
       WITH RECURSIVE tree AS (
         SELECT id FROM folders WHERE id = ${query.folderId}

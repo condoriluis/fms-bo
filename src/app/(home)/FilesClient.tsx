@@ -8,7 +8,7 @@ import { Button } from '@/components/ui';
 import { hasFilters } from '@/lib/files/query';
 import { fetchJson } from '@/lib/fetch-json';
 import { filesLabel, type FileItem } from '@/lib/files/types';
-import { MAX_DEPTH, pathTo, type FolderItem } from '@/lib/folders/tree';
+import { childrenOf, MAX_DEPTH, pathTo, type FolderItem } from '@/lib/folders/tree';
 import { countFiles, plural } from '@/lib/labels';
 import { ACCEPT } from '@/lib/storage/formats';
 import type { ProviderOption } from '@/lib/storage/rules';
@@ -58,6 +58,10 @@ export function FilesClient({ initialPage, initialSearch, initialFolders, provid
   const path = pathTo(folders, query.folderId);
   const folder = path.at(-1);
   const missingFolder = query.folderId !== null && !folder;
+  const showFolders = !filtered && !missingFolder && childrenOf(folders, query.folderId).length > 0;
+  // En la raíz y al buscar se mezclan archivos de varias carpetas
+  const mixed = filtered || query.folderId === null;
+  const placeOf = (file: FileItem) => (mixed ? folders.find((f) => f.id === file.folder_id)?.name : undefined);
   const openFolder = (folderId: number | null) => {
     files.setQuery({ folderId, q: '', kind: null, folders: [] });
     document.querySelector('h1')?.focus();
@@ -153,8 +157,7 @@ export function FilesClient({ initialPage, initialSearch, initialFolders, provid
   };
 
   const handleMoved = (moved: FileItem[], target: number | null) => {
-    // Al buscar se ven archivos de varias carpetas, así que siguen en la lista
-    if (filtered) {
+    if (mixed) {
       moved.forEach((file) => files.updateItem(file.id_file, { folder_id: target }));
       void reloadFolders();
       selection.clear();
@@ -220,24 +223,30 @@ export function FilesClient({ initialPage, initialSearch, initialFolders, provid
         </div>
       )}
 
-      {!filtered && !missingFolder && (
-        <FolderList
-          folders={folders}
-          parent={query.folderId}
-          canEdit={isAdmin}
-          onOpen={openFolder}
-          onRename={(target) => setFolderDialog({ type: 'rename', folder: target })}
-          onMove={(target) => setFolderDialog({ type: 'move', folder: target })}
-          onDelete={(target) => setFolderDialog({ type: 'delete', folder: target })}
-        />
+      {showFolders && (
+        <section className="space-y-3 pb-2">
+          <h2 className="text-sm font-medium text-muted-foreground">Carpetas</h2>
+          <FolderList
+            folders={folders}
+            parent={query.folderId}
+            canEdit={isAdmin}
+            onOpen={openFolder}
+            onRename={(target) => setFolderDialog({ type: 'rename', folder: target })}
+            onMove={(target) => setFolderDialog({ type: 'move', folder: target })}
+            onDelete={(target) => setFolderDialog({ type: 'delete', folder: target })}
+          />
+        </section>
+      )}
+      {showFolders && items.length > 0 && (
+        <h2 className="text-sm font-medium text-muted-foreground">{folder ? 'Archivos' : 'Todos los archivos'}</h2>
       )}
 
       <div aria-busy={files.loading} className={cn('transition-opacity', files.loading && 'opacity-60')}>
         {items.length > 0 ? (
           view === 'list' ? (
-            <FileTable items={items} sort={query.sort} onSort={(sort) => files.setQuery({ sort })} {...handlers} />
+            <FileTable items={items} sort={query.sort} onSort={(sort) => files.setQuery({ sort })} placeOf={placeOf} {...handlers} />
           ) : (
-            <FileGrid items={items} {...handlers} />
+            <FileGrid items={items} placeOf={placeOf} {...handlers} />
           )
         ) : files.loading || files.error ? null : missingFolder ? (
           <EmptyState
@@ -251,7 +260,7 @@ export function FilesClient({ initialPage, initialSearch, initialFolders, provid
           />
         ) : folder ? (
           <EmptyState title="No hay archivos en esta carpeta" action={uploadButton} />
-        ) : folders.length > 0 ? null : isAdmin ? (
+        ) : isAdmin ? (
           <EmptyState title="Aún no hay archivos" description="Sube el primero para obtener su enlace." action={uploadButton} />
         ) : (
           <EmptyState title="Aún no hay archivos publicados" />

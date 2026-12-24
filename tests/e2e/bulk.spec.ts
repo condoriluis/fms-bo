@@ -65,7 +65,7 @@ test('selección múltiple: rango, copiar, mover, eliminar y deshacer', async ({
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Mover a la papelera' }).click();
   // Aparecen los que quedaban en la página siguiente
-  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page)).toHaveCount(6);
   expect(await active()).toBe(6);
   await page.getByRole('button', { name: 'Deshacer' }).click();
   await expect(rows(page)).toHaveCount(24);

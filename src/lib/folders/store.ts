@@ -1,7 +1,10 @@
 import 'server-only';
 import { Prisma } from '@prisma/client';
 import { db, withRetry } from '@/lib/db';
-import { getPlacementIssue, type FolderItem } from './tree';
+import { DATE } from '@/lib/files/list';
+import { getPlacementIssue, type Cover, type FolderItem } from './tree';
+
+const COVERS = 4;
 
 /** Error cuyo mensaje se puede mostrar al usuario. */
 export class FolderError extends Error {
@@ -11,15 +14,30 @@ export class FolderError extends Error {
 }
 
 export async function listFolders(): Promise<FolderItem[]> {
-  const folders = await withRetry(() =>
-    db.folder.findMany({
-      select: {
-        id: true, name: true, parent_id: true,
-        _count: { select: { files: { where: { deleted_at: null } } } },
-      },
-    })
+  const [folders, covers] = await withRetry(() =>
+    Promise.all([
+      db.folder.findMany({
+        select: {
+          id: true, name: true, parent_id: true,
+          _count: { select: { files: { where: { deleted_at: null } } } },
+        },
+      }),
+      db.$queryRaw<Array<Cover & { folder_id: number }>>`
+        SELECT folder_id, name_folder_file, type_file, url_file, thumbnail_vimeo_file FROM (
+          SELECT *, row_number() OVER (PARTITION BY folder_id ORDER BY ${DATE} DESC, id_file DESC) AS position
+          FROM files
+          WHERE deleted_at IS NULL AND folder_id IS NOT NULL AND (type_file LIKE 'image/%' OR type_file LIKE 'video/%')
+        ) recent WHERE position <= ${COVERS} ORDER BY position`,
+    ])
   );
-  return folders.map(({ _count, ...folder }) => ({ ...folder, files: _count.files }));
+  return folders.map(({ _count, ...folder }) => ({
+    ...folder,
+    files: _count.files,
+    covers: covers.filter((c) => c.folder_id === folder.id).map(({ folder_id, ...cover }) => {
+      void folder_id;
+      return cover;
+    }),
+  }));
 }
 
 /** Un cambio de carpetas cada vez: dos movimientos simultáneos podrían crear un ciclo. */
