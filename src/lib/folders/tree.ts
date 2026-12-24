@@ -1,9 +1,16 @@
+import type { FileItem } from '@/lib/files/types';
+
+/** Lo necesario para mostrar la miniatura de un archivo. */
+export type Cover = Pick<FileItem, 'name_folder_file' | 'type_file' | 'url_file' | 'thumbnail_vimeo_file'>;
+
 export interface FolderItem {
   id: number;
   name: string;
   parent_id: number | null;
   /** Archivos directos, sin contar los de la papelera ni los de subcarpetas. */
   files: number;
+  /** Imágenes y videos más recientes, para la portada. */
+  covers: Cover[];
 }
 
 type Node = Pick<FolderItem, 'id' | 'name' | 'parent_id'>;

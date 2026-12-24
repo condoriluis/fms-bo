@@ -96,7 +96,10 @@ test('carpetas: crear, subir, mover, buscar y navegar', async ({ page }) => {
   await page.getByRole('radio', { name: 'Campañas' }).click();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Mover aquí' }).click();
-  await expect(rows(page)).toHaveCount(1);
+  // La portada muestra todos los archivos e indica dónde está cada uno
+  await expect(row(page, 'Suelto').getByTitle('En la carpeta Campañas')).toBeVisible();
+  await expect(row(page, 'Otro').getByTitle(/^En la carpeta/)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(2);
   await expect(folder).toContainText('1 archivo');
   expect((await db.file.findFirstOrThrow({ where: { name_file: 'Suelto' } })).date_updated_file).toBeNull();
 
@@ -129,7 +132,7 @@ test('carpetas: crear, subir, mover, buscar y navegar', async ({ page }) => {
   await expect(row(page, 'Suelto profundo')).toBeVisible();
   await page.getByRole('navigation', { name: 'Ruta de carpetas' }).getByRole('button', { name: 'Archivos' }).click();
   await expect(search).toHaveValue('');
-  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toHaveCount(4);
   await search.fill('suelto');
   await expect(rows(page)).toHaveCount(2);
 
@@ -139,6 +142,33 @@ test('carpetas: crear, subir, mover, buscar y navegar', async ({ page }) => {
   await expectAccessible(page);
   await page.goto('/?carpeta=999999');
   await expect(page.getByText('Esta carpeta ya no existe')).toBeVisible();
+});
+
+test('la portada no queda vacía aunque todo esté en carpetas', async ({ page, context }) => {
+  await context.route('https://x.test/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }));
+  const image = (n: number) => ({ type_file: 'image/png', url_file: `https://x.test/${n}.png` });
+  const [full, few, empty] = await Promise.all(['Fotos', 'Pocas', 'Vacía'].map((name) => db.folder.create({ data: { name } })));
+  for (let n = 1; n <= 5; n++) {
+    await seed([`Foto ${n}`], { ...image(n), folder_id: full!.id, date_created_file: new Date(Date.UTC(2026, 0, n)) });
+  }
+  await seed(['Borrada'], { ...image(9), folder_id: full!.id, deleted_at: new Date() });
+  await seed(['Única'], { ...image(6), folder_id: few!.id });
+  await seed(['Nota'], { folder_id: few!.id });
+
+  await page.goto('/');
+  const main = page.locator('#contenido');
+  await expect(main.getByText('7 archivos', { exact: true })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Todos los archivos' })).toBeVisible();
+  await expect(main.locator('tbody tr')).toHaveCount(7);
+  const covers = (id: number) => main.locator(`[data-folder-id="${id}"] img`).evaluateAll((all) => all.map((img) => img.getAttribute('src')));
+  expect(await covers(full!.id)).toEqual([5, 4, 3, 2].map((n) => `https://x.test/${n}.png`));
+  expect(await covers(few!.id)).toEqual(['https://x.test/6.png']);
+  expect(await covers(empty!.id)).toEqual([]);
+  await expectAccessible(page);
+
+  await main.getByRole('button', { name: /^Pocas/ }).click();
+  await expect(main.locator('tbody tr')).toHaveCount(2);
+  await expect(main.getByTitle(/^En la carpeta/)).toHaveCount(0);
 });
 
 test('eliminar una carpeta mueve su contenido y no borra archivos', async ({ page }) => {

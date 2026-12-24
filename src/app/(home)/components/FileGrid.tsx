@@ -3,9 +3,15 @@ import { formatBytes } from '@/lib/format';
 import { FileActions, fileKeys, type FileHandlers } from './FileActions';
 import { FileThumbnail, isProcessing } from './FileThumbnail';
 import { FolderTag } from './FolderTag';
+import { Place } from './Folders';
 import { SelectFile } from './Selection';
 
-export function FileGrid({ items, ...handlers }: { items: FileItem[] } & FileHandlers) {
+interface FileGridProps extends FileHandlers {
+  items: FileItem[];
+  placeOf: (file: FileItem) => string | undefined;
+}
+
+export function FileGrid({ items, placeOf, ...handlers }: FileGridProps) {
   return (
     <ul aria-label="Lista de archivos" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {items.map((file) => (
@@ -41,6 +47,7 @@ export function FileGrid({ items, ...handlers }: { items: FileItem[] } & FileHan
               <span aria-hidden>·</span>
               <span className="truncate">{isProcessing(file) ? 'Procesando' : formatBytes(file.size_file)}</span>
             </p>
+            <Place name={placeOf(file)} />
           </div>
           <div className="mt-auto px-1 pb-1"><FileActions file={file} {...handlers} /></div>
         </li>
