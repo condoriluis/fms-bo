@@ -28,4 +28,4 @@ createServer((req, res) => {
     // Las subidas "lenta" dan tiempo a ver el progreso y cancelar
     setTimeout(() => res.writeHead(fail ? 500 : 200, CORS).end(), req.url.includes('lenta') ? 5000 : 0);
   });
-}).listen(4100);
+}).listen(Number(process.env.FAKE_PORT ?? 4100));

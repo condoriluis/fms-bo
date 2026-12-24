@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { useTheme } from 'next-themes';
-import { ChevronDown, FolderOpen, LogOut, Monitor, Moon, Sun, Trash2 } from 'lucide-react';
+import { ChevronDown, FolderOpen, LogOut, Monitor, Moon, Sun, Trash2, UserRound, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Button,
@@ -18,6 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui';
+import { roleLabel } from '@/lib/labels';
 
 const THEMES = [
   { value: 'system', label: 'Tema del sistema', icon: Monitor },
@@ -67,7 +68,7 @@ export function Header({ user }: { user: { name: string; role?: string } | null 
             <DropdownMenuContent align="end" className="min-w-56">
               {user && (
                 <>
-                  <DropdownMenuLabel>{user.role === 'ADMIN' ? 'Administrador' : 'Usuario'}</DropdownMenuLabel>
+                  <DropdownMenuLabel>{roleLabel(user.role ?? '')}</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                 </>
               )}
@@ -80,8 +81,12 @@ export function Header({ user }: { user: { name: string; role?: string } | null 
                 <>
                   <DropdownMenuSeparator />
                   {user.role === 'ADMIN' && (
-                    <DropdownMenuItem asChild><Link href="/papelera"><Trash2 /> Papelera</Link></DropdownMenuItem>
+                    <>
+                      <DropdownMenuItem asChild><Link href="/papelera"><Trash2 /> Papelera</Link></DropdownMenuItem>
+                      <DropdownMenuItem asChild><Link href="/usuarios"><Users /> Usuarios</Link></DropdownMenuItem>
+                    </>
                   )}
+                  <DropdownMenuItem asChild><Link href="/cuenta"><UserRound /> Mi cuenta</Link></DropdownMenuItem>
                   <DropdownMenuItem onSelect={logout}><LogOut /> Salir</DropdownMenuItem>
                 </>
               )}

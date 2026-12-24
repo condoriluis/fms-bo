@@ -20,6 +20,8 @@ export const FOLDER_HINT: Record<StorageFolder, string> = {
   Server: 'Imágenes, audio, PDF, ZIP y TXT',
 };
 
+export const roleLabel = (role: string) => (role === 'ADMIN' ? 'Administrador' : 'Usuario');
+
 export const plural = (count: number, one: string, many: string) =>
   `${count.toLocaleString('es')} ${count === 1 ? one : many}`;
 export const countFiles = (count: number) => plural(count, 'archivo', 'archivos');

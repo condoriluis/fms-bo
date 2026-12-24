@@ -1,8 +1,10 @@
 import { Footer, Header } from '@/components/layout';
 import { auth } from '@/lib/auth';
+import { getCurrentUser } from '@/lib/auth-guard';
 
 export default async function HomeLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
+  // Según la BD, para no mostrar como abierta una sesión anulada. Si no responde, la de la cookie
+  const user = await getCurrentUser().catch(async () => (await auth())?.user ?? null);
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -11,7 +13,7 @@ export default async function HomeLayout({ children }: { children: React.ReactNo
       >
         Saltar al contenido
       </a>
-      <Header user={session?.user ? { name: session.user.name ?? '', role: session.user.role } : null} />
+      <Header user={user && { name: user.name ?? '', role: user.role }} />
       <main id="contenido" tabIndex={-1} className="flex-1 outline-none">{children}</main>
       <Footer />
     </div>
