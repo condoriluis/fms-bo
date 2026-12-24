@@ -1,6 +1,6 @@
 # 01 — Seguridad y permisos
 
-## SEG-01 · Actualizar dependencias vulnerables — P0 · S
+## ✅ SEG-01 · Actualizar dependencias vulnerables — P0 · S
 
 **Problema.** `next@16.0.7` y `next-auth@5.0.0-beta.31` tienen avisos críticos. En Next hay ejecución remota de código sin autenticación en el optimizador de imágenes con SVG ([GHSA-2464-fhr4-w9xw](https://github.com/advisories/GHSA-2464-fhr4-w9xw)) y con AVIF ([GHSA-2xp9-vwfh-vxw4](https://github.com/advisories/GHSA-2xp9-vwfh-vxw4)). En next-auth, comprobaciones de sesión que pueden fallar en abierto ([GHSA-8fpg-xm3f-6cx3](https://github.com/advisories/GHSA-8fpg-xm3f-6cx3)). No se ha analizado cuáles son explotables en esta app: se actualiza y punto.
 
@@ -27,7 +27,7 @@ npm i clsx @radix-ui/react-slot
 - [ ] `tsc`, `lint` y `build` correctos.
 - [ ] Probados a mano: registro, login, salir, subir, renombrar y borrar.
 
-## SEG-02 · Exigir ADMIN en todas las rutas de storage — P0 · S
+## ✅ SEG-02 · Exigir ADMIN en todas las rutas de storage — P0 · S
 
 **Problema.** Las cinco rutas de `src/app/api/storage/*` solo comprueban que haya sesión. Un `USER` puede subir, firmar subidas y borrar archivos ajenos. La interfaz además lo invita: `FileTable.tsx` y `FileGrid.tsx` muestran papelera y edición con `user` en vez de `isAdmin`. Al borrar, primero se elimina el archivo (200) y luego se rechaza el registro (403), así que **se pierde el archivo**.
 
@@ -78,7 +78,7 @@ En la interfaz, pasar `canEdit: boolean` a tabla y cuadrícula en lugar de `user
 - [ ] Un `USER` no ve papelera, ni "Agregar archivos", ni nombres editables.
 - [ ] Test automático que recorre todas las rutas con los tres casos.
 
-## SEG-03 · Borrar por `id`, no por URL — P0 · M
+## ✅ SEG-03 · Borrar por `id`, no por URL — P0 · M
 
 **Problema.** El navegador envía `fileUrl` o `idMailchimp` y el servidor borra lo que diga, sin comprobar que esté en la base de datos ni que la URL sea del bucket. Permite borrar cualquier objeto de S3 o cualquier video de la cuenta de Vimeo. Además el borrado son dos llamadas del cliente: si la segunda falla, queda a medias.
 

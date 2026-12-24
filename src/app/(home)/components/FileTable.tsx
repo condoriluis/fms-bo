@@ -3,11 +3,12 @@ import { Copy, Trash } from 'lucide-react';
 import { Button, Input, Badge, Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui';
 import { getFileIcon, isImageFile } from '../utils/fileIcons';
 import { FilePreviewDialog } from './FilePreviewDialog';
+import { formatDateTime } from '@/lib/format';
 import type { UploadFile } from '@/lib/constants/typeFile';
 
 interface FileTableProps {
     displayedFiles: UploadFile[];
-    user?: { role?: string | null };
+    canEdit: boolean;
     setFiles: React.Dispatch<React.SetStateAction<UploadFile[]>>;
     handleUpdateFileName: (file: UploadFile, newName: string) => void;
     uploading: boolean;
@@ -18,7 +19,7 @@ interface FileTableProps {
 
 export function FileTable({
     displayedFiles,
-    user,
+    canEdit,
     setFiles,
     handleUpdateFileName,
     uploading,
@@ -88,9 +89,9 @@ export function FileTable({
                                         <Input
                                             type="text"
                                             value={file.name_file}
-                                            readOnly={!user || (file.selected && !file.url_file)}
+                                            readOnly={!canEdit || (file.selected && !file.url_file)}
                                             onChange={(e) => {
-                                                if (!user) return;
+                                                if (!canEdit) return;
                                                 const newName = e.target.value;
                                                 setFiles((prev) =>
                                                     prev.map((f) => (f.id_file === file.id_file ? { ...f, name_file: newName } : f))
@@ -100,7 +101,7 @@ export function FileTable({
                                                 const newName = e.target.value.trim();
                                                 handleUpdateFileName(file, newName);
                                             }}
-                                            className={`flex-1 min-w-0 text-sm md:text-base truncate ${!user ? 'cursor-not-allowed opacity-60' : ''
+                                            className={`flex-1 min-w-0 text-sm md:text-base truncate ${!canEdit ? 'cursor-not-allowed opacity-60' : ''
                                                 }`}
                                         />
                                         <Button
@@ -154,15 +155,7 @@ export function FileTable({
                                 </td>
 
                                 <td className="px-4 py-2">
-                                    {new Date(file.date_updated_file).toLocaleString('sv-SE', {
-                                        year: 'numeric',
-                                        month: '2-digit',
-                                        day: '2-digit',
-                                        hour: '2-digit',
-                                        minute: '2-digit',
-                                        second: '2-digit',
-                                        hour12: false,
-                                    }).replace('T', ' ')}
+                                    {formatDateTime(file.date_updated_file)}
                                 </td>
 
                                 <td className="px-2 py-4 flex">
@@ -210,7 +203,7 @@ export function FileTable({
                                                 <Copy className="w-4 h-4" />
                                             </Button>
 
-                                            {user && (
+                                            {canEdit && (
                                                 <Dialog>
                                                     <DialogTrigger asChild>
                                                         <Button

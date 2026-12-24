@@ -1,16 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireUser } from '@/lib/auth-guard';
 
 export async function POST(req: NextRequest) {
 
-  const session = await auth();
-
-  if (!session?.user) {
-    return NextResponse.json(
-      { error: 'Debe iniciar sesión para subir archivos' },
-      { status: 401 }
-    );
-  }
+  const guard = await requireUser('ADMIN');
+  if (!guard.ok) return guard.response;
 
   const formData = await req.formData();
   const file = formData.get('file') as File;
@@ -53,47 +47,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ id: data.id, url: data.full_size_url });
    
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
-  }
-}
-
-export async function DELETE(req: NextRequest) {
-  try {
-
-    const session = await auth();
-
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: 'Debe iniciar sesión para eliminar archivos' },
-        { status: 401 }
-      );
-    }
-
-    const { idMailchimp } = await req.json();
-    if (!idMailchimp) return NextResponse.json({ error: 'idMailchimp no proporcionado' }, { status: 400 });
-
-    const apiKey = process.env.MAILCHIMP_API_KEY;
-    if (!apiKey) return NextResponse.json({ error: 'Falta la API KEY de Mailchimp' }, { status: 400 });
-
-    const serverPrefix = apiKey.split('-')[1];
-
-    const res = await fetch(`https://${serverPrefix}.api.mailchimp.com/3.0/file-manager/files/${idMailchimp}`, {
-      method: 'DELETE',
-      headers: {
-        Authorization: `Basic ${Buffer.from(`anystring:${apiKey}`).toString('base64')}`,
-      },
-    });
-
-    // Un 404 indica que el archivo remoto ya no existe. En ese caso se puede
-    // eliminar con seguridad su registro local para que no quede un archivo huérfano.
-    if (!res.ok && res.status !== 404) {
-      const data = await res.json();
-      throw new Error(data.detail || 'Error deleting file from Mailchimp');
-    }
-
-    return NextResponse.json({ success: true });
-  } catch (err) {
-    console.error(err);
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
   }
 }

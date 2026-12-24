@@ -2,7 +2,7 @@
 
 Todos comprobados ejecutando la app.
 
-## BUG-01 · Las fechas son falsas — P0 · S
+## ✅ BUG-01 · Las fechas son falsas — P0 · S
 
 **Problema.** Todos los archivos muestran la hora de la visita. `date_updated_file` nunca se escribe (ni al crear ni al renombrar) y `useFilesPage.ts:27` pone `new Date()` cuando es nulo. Consecuencias: "Más recientes" y "Más antiguos" no ordenan nada fiable, y servidor y navegador pueden pintar horas distintas.
 

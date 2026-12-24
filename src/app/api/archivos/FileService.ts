@@ -37,18 +37,13 @@ export class FileService {
 
     static async updateFileName(id_file: number, name_file: string) {
         const numId = Number(id_file);
+        // Se asigna aquí y no con @updatedAt: guardar la miniatura de Vimeo
+        // también actualiza la fila y no debe cambiar la fecha
+        const date_updated_file = new Date();
         await db.file.update({
             where: { id_file: numId },
-            data: { name_file }
+            data: { name_file, date_updated_file }
         });
-        return 1;
-    }
-
-    static async deleteFile(id_file: number) {
-        const numId = Number(id_file);
-        await db.file.delete({
-            where: { id_file: numId }
-        });
-        return 1;
+        return date_updated_file;
     }
 }

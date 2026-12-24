@@ -1,6 +1,6 @@
 # 02 — Almacenamiento y subidas
 
-## ALM-01 · "Server" no funciona en producción — P0 · S · depende de D2
+## ✅ ALM-01 · "Server" no funciona en producción — P0 · S · depende de D2
 
 **Problema (comprobado).** El archivo se guarda en `public/assets/images`, pero `next start` solo sirve lo que existía en `public/` al compilar: la subida dice "correcto" y el enlace da 404. En Vercel, además, el disco es de solo lectura y temporal. Y "Server" es el destino **predeterminado** (`useFilesPage.ts:39`). Con `next dev` sí funciona, por eso pasa inadvertido.
 
@@ -15,7 +15,7 @@
 - [ ] En producción, todo archivo que se anuncia como subido se abre.
 - [ ] `POST /api/storage/server` responde 404 si no está habilitado.
 
-## ALM-02 · Borrado incorrecto en Cloudinary — P0 · M
+## ✅ ALM-02 · Borrado incorrecto en Cloudinary — P0 · M
 
 **Problema (lectura del código y del SDK instalado; pendiente de confirmar con una cuenta)**
 

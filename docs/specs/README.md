@@ -1,7 +1,8 @@
 # Specs de mejora — FMS-BO
 
 Auditoría y plan de trabajo del repositorio en el commit `d005f16` (24-12-2026).
-Son especificaciones: **ningún cambio de código está aplicado todavía**.
+**Estado:** Fase 1 implementada. El resto son especificaciones pendientes.
+El diagnóstico describe la app **antes** de la Fase 1.
 
 | # | Documento | Contenido |
 |---|---|---|
@@ -26,13 +27,18 @@ Son especificaciones: **ningún cambio de código está aplicado todavía**.
 
 Cada fase puede publicarse por separado.
 
-### Fase 1 — Urgente (P0)
+### Fase 1 — Urgente (P0) · ✅ implementada
 1. `SEG-01` actualizar Next.js y next-auth (vulnerabilidades críticas).
 2. `SEG-02` exigir ADMIN en todas las rutas de storage.
 3. `SEG-03` borrar por `id`, nunca por la URL que manda el navegador.
 4. `ALM-01` dejar de ofrecer "Server" donde no funciona.
 5. `ALM-02` corregir el borrado en Cloudinary.
 6. `BUG-01` mostrar las fechas reales.
+
+Notas de la implementación:
+- **Sin cambios en la base de datos.** `ALM-02` deduce el tipo y el id de la URL guardada; `storage_key` y `resource_type` quedan para `ALM-04`.
+- Se adelantó lo mínimo de `ALM-07` (ofrecer solo proveedores configurados) y de `SEG-05` (el servidor consulta rol y estado en cada operación). En ambas queda el resto.
+- El borrado en S3 y Cloudinary se probó con servidores simulados. Falta confirmarlo con cuentas reales, y también Mailchimp y Vimeo.
 
 ### Fase 2 — Estabilidad (P1)
 `CAL-01` (migraciones) va primero: lo necesitan las tareas que cambian la base de datos.
