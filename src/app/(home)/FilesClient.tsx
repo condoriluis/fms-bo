@@ -2,29 +2,35 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Loader2, Upload } from 'lucide-react';
+import { FolderPlus, Loader2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui';
 import { hasFilters } from '@/lib/files/query';
+import { fetchJson } from '@/lib/fetch-json';
 import type { FileItem } from '@/lib/files/types';
+import { MAX_DEPTH, pathTo, type FolderItem } from '@/lib/folders/tree';
 import { countFiles, plural } from '@/lib/labels';
 import { ACCEPT } from '@/lib/storage/formats';
 import type { ProviderOption } from '@/lib/storage/rules';
 import { cn } from '@/lib/utils';
 import { EmptyState } from './components/EmptyState';
 import { DeleteFileDialog, RenameFileDialog } from './components/FileDialogs';
+import { DeleteFolderDialog, FolderNameDialog, MoveDialog } from './components/FolderDialogs';
+import { Breadcrumb, FolderList } from './components/Folders';
 import { FileGrid } from './components/FileGrid';
 import { ActiveFilters, FilesToolbar, type ViewMode } from './components/FilesToolbar';
 import { FileTable } from './components/FileTable';
 import { UploadDialog, UploadPanel } from './components/upload/UploadDialog';
 import { useDropFiles } from './hooks/useDropFiles';
 import { useFiles, type FilesPageData } from './hooks/useFiles';
+import { useFolders } from './hooks/useFolders';
 import { useUploadQueue } from './hooks/useUploadQueue';
 
 const FilePreviewDialog = dynamic(() => import('./components/FilePreviewDialog').then((m) => m.FilePreviewDialog));
 
 const VIEW_KEY = 'fms_view';
-type OpenDialog = { type: 'preview' | 'rename' | 'delete'; file: FileItem } | null;
+type FileDialog = { type: 'preview' | 'rename' | 'move' | 'delete'; file: FileItem };
+type FolderDialog = { type: 'new' } | { type: 'rename' | 'move' | 'delete'; folder: FolderItem };
 
 const focusFile = (id: number | undefined) =>
   requestAnimationFrame(() => {
@@ -35,16 +41,29 @@ const focusFile = (id: number | undefined) =>
 interface FilesClientProps {
   initialPage: FilesPageData;
   initialSearch: string;
+  initialFolders: FolderItem[];
   providers: ProviderOption[];
   /** Rol comprobado en el servidor al cargar la página */
   isAdmin: boolean;
 }
 
-export function FilesClient({ initialPage, initialSearch, providers, isAdmin }: FilesClientProps) {
+export function FilesClient({ initialPage, initialSearch, initialFolders, providers, isAdmin }: FilesClientProps) {
   const files = useFiles(initialPage, initialSearch);
   const { items, total, query } = files;
   const canUpload = isAdmin && providers.length > 0;
   const filtered = hasFilters(query);
+  const { folders, reload: reloadFolders } = useFolders(initialFolders);
+  const path = pathTo(folders, query.folderId);
+  const folder = path.at(-1);
+  const missingFolder = query.folderId !== null && !folder;
+  const openFolder = (folderId: number | null) => {
+    files.setQuery({ folderId, q: '', kind: null, folders: [] });
+    document.querySelector('h1')?.focus();
+  };
+  const reloadAll = () => {
+    files.reload();
+    void reloadFolders();
+  };
 
   const [view, setViewState] = useState<ViewMode>('list');
   useEffect(() => {
@@ -56,32 +75,74 @@ export function FilesClient({ initialPage, initialSearch, providers, isAdmin }: 
   };
 
   const fileInput = useRef<HTMLInputElement>(null);
-  const uploads = useUploadQueue(providers, files.reload);
+  const uploads = useUploadQueue(providers, folder?.id ?? null, reloadAll);
   const [uploadOpen, setUploadOpen] = useState(false);
   const addFiles = (selected: File[]) => {
     if (uploads.add(selected)) setUploadOpen(true);
   };
   const dragging = useDropFiles(canUpload, addFiles);
 
-  const [dialog, setDialog] = useState<OpenDialog>(null);
+  const [dialog, setDialog] = useState<FileDialog | null>(null);
   const closeDialog = () => {
     focusFile(dialog?.file.id_file);
     setDialog(null);
+  };
+  const [folderDialog, setFolderDialog] = useState<FolderDialog | null>(null);
+  const closeFolderDialog = () => {
+    const id = folderDialog && 'folder' in folderDialog ? folderDialog.folder.id : undefined;
+    setFolderDialog(null);
+    requestAnimationFrame(() =>
+      (document.querySelector<HTMLElement>(`[data-folder-id="${id}"]`) ?? document.querySelector('h1'))?.focus()
+    );
+  };
+  const folderDone = (message: string) => {
+    reloadAll();
+    closeFolderDialog();
+    toast.success(message);
   };
   const handlers = {
     canEdit: isAdmin,
     onPreview: (file: FileItem) => setDialog({ type: 'preview', file }),
     onRename: (file: FileItem) => setDialog({ type: 'rename', file }),
+    onMove: (file: FileItem) => setDialog({ type: 'move', file }),
     onDelete: (file: FileItem) => setDialog({ type: 'delete', file }),
   };
 
-  const handleDeleted = (file: FileItem) => {
+  const takeOut = (file: FileItem) => {
     const index = items.findIndex((f) => f.id_file === file.id_file);
     const next = items[index + 1] ?? items[index - 1];
     files.removeItem(file.id_file);
     setDialog(null);
     focusFile(next?.id_file);
-    toast.success(`«${file.name_file}» se eliminó`);
+    void reloadFolders();
+  };
+
+  const undoDelete = async (file: FileItem) => {
+    try {
+      await fetchJson(`/api/archivos/${file.id_file}/restaurar`, { method: 'POST' }, 'No se pudo restaurar el archivo');
+      reloadAll();
+      toast.success(`«${file.name_file}» se restauró`);
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
+  };
+
+  const handleDeleted = (file: FileItem) => {
+    takeOut(file);
+    toast.success(`«${file.name_file}» está en la papelera`, {
+      duration: 8000,
+      action: { label: 'Deshacer', onClick: () => void undoDelete(file) },
+    });
+  };
+
+  const handleMoved = (file: FileItem, target: number | null) => {
+    // Al buscar se ven archivos de varias carpetas, así que sigue en la lista
+    if (filtered) {
+      files.updateItem(file.id_file, { folder_id: target });
+      void reloadFolders();
+      closeDialog();
+    } else takeOut(file);
+    toast.success(`«${file.name_file}» se movió a ${folders.find((f) => f.id === target)?.name ?? 'Archivos'}`);
   };
 
   const uploadButton = canUpload && (
@@ -92,14 +153,22 @@ export function FilesClient({ initialPage, initialSearch, providers, isAdmin }: 
 
   return (
     <div className="container space-y-4 py-6">
+      {folder && <Breadcrumb folders={folders} current={folder.id} onOpen={openFolder} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">Archivos</h1>
+        <div className="min-w-0">
+          <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight break-words outline-none">{folder?.name ?? 'Archivos'}</h1>
           <p aria-live="polite" className="text-sm text-muted-foreground">
             {filtered ? plural(total, 'resultado', 'resultados') : countFiles(total)}
           </p>
         </div>
-        {uploadButton}
+        <div className="flex flex-wrap gap-2">
+          {isAdmin && !missingFolder && path.length < MAX_DEPTH && (
+            <Button variant="outline" className="max-md:h-11" onClick={() => setFolderDialog({ type: 'new' })}>
+              <FolderPlus /> Nueva carpeta
+            </Button>
+          )}
+          {uploadButton}
+        </div>
       </div>
 
       {isAdmin && !canUpload && (
@@ -132,6 +201,18 @@ export function FilesClient({ initialPage, initialSearch, providers, isAdmin }: 
         </div>
       )}
 
+      {!filtered && !missingFolder && (
+        <FolderList
+          folders={folders}
+          parent={query.folderId}
+          canEdit={isAdmin}
+          onOpen={openFolder}
+          onRename={(target) => setFolderDialog({ type: 'rename', folder: target })}
+          onMove={(target) => setFolderDialog({ type: 'move', folder: target })}
+          onDelete={(target) => setFolderDialog({ type: 'delete', folder: target })}
+        />
+      )}
+
       <div aria-busy={files.loading} className={cn('transition-opacity', files.loading && 'opacity-60')}>
         {items.length > 0 ? (
           view === 'list' ? (
@@ -139,12 +220,19 @@ export function FilesClient({ initialPage, initialSearch, providers, isAdmin }: 
           ) : (
             <FileGrid items={items} {...handlers} />
           )
-        ) : files.loading || files.error ? null : filtered ? (
+        ) : files.loading || files.error ? null : missingFolder ? (
+          <EmptyState
+            title="Esta carpeta ya no existe"
+            action={<Button variant="outline" onClick={() => openFolder(null)}>Ver todos los archivos</Button>}
+          />
+        ) : filtered ? (
           <EmptyState
             title={query.q ? `No hay resultados para «${query.q}»` : 'Ningún archivo coincide con los filtros'}
             action={<Button variant="outline" onClick={files.clearFilters}>{query.q ? 'Limpiar búsqueda' : 'Limpiar filtros'}</Button>}
           />
-        ) : isAdmin ? (
+        ) : folder ? (
+          <EmptyState title="No hay archivos en esta carpeta" action={uploadButton} />
+        ) : folders.length > 0 ? null : isAdmin ? (
           <EmptyState title="Aún no hay archivos" description="Sube el primero para obtener su enlace." action={uploadButton} />
         ) : (
           <EmptyState title="Aún no hay archivos publicados" />
@@ -172,6 +260,7 @@ export function FilesClient({ initialPage, initialSearch, providers, isAdmin }: 
             providers={providers}
             state={uploads}
             onPick={() => fileInput.current?.click()}
+            folderName={folder?.name}
           />
           {dragging && (
             <div className="pointer-events-none fixed inset-2 z-[60] flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-background/85 text-lg font-medium">
@@ -201,6 +290,35 @@ export function FilesClient({ initialPage, initialSearch, providers, isAdmin }: 
             closeDialog();
             toast.success('Nombre actualizado');
           }}
+        />
+      )}
+      {dialog?.type === 'move' && (
+        <MoveDialog
+          item={{ type: 'file', file: dialog.file }}
+          folders={folders}
+          onClose={closeDialog}
+          onDone={(target) => handleMoved(dialog.file, target)}
+        />
+      )}
+      {folderDialog?.type === 'new' && (
+        <FolderNameDialog parent={query.folderId} onClose={closeFolderDialog} onDone={() => folderDone('Carpeta creada')} />
+      )}
+      {folderDialog?.type === 'rename' && (
+        <FolderNameDialog
+          folder={folderDialog.folder} parent={query.folderId}
+          onClose={closeFolderDialog} onDone={() => folderDone('Nombre actualizado')}
+        />
+      )}
+      {folderDialog?.type === 'move' && (
+        <MoveDialog
+          item={{ type: 'folder', folder: folderDialog.folder }} folders={folders}
+          onClose={closeFolderDialog} onDone={() => folderDone('Carpeta movida')}
+        />
+      )}
+      {folderDialog?.type === 'delete' && (
+        <DeleteFolderDialog
+          folder={folderDialog.folder} folders={folders}
+          onClose={closeFolderDialog} onDone={() => folderDone('Carpeta eliminada')}
         />
       )}
       {dialog?.type === 'delete' && (

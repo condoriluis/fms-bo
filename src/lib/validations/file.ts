@@ -10,6 +10,8 @@ export const mimeSchema = z
 
 const nameSchema = z.string().trim().min(1, 'El nombre no puede estar vacío').max(200, 'Máximo 200 caracteres');
 
+export const idSchema = z.number().int().positive().max(MAX_DB_BYTES);
+
 export const createFileSchema = z.object({
   name_file: nameSchema,
   name_folder_file: z.enum(STORAGE_FOLDERS),
@@ -21,12 +23,16 @@ export const createFileSchema = z.object({
   size_file: z.number().int().positive().max(MAX_DB_BYTES),
   url_file: z.url({ protocol: /^https?$/ }).max(2048),
   id_mailchimp: z.number().int().positive().nullish(),
+  folder_id: idSchema.nullish(),
 });
 
-export const renameFileSchema = z.object({
-  id_file: z.number().int().positive().max(MAX_DB_BYTES),
-  name_file: nameSchema,
-});
+export const updateFileSchema = z
+  .object({
+    id_file: idSchema,
+    name_file: nameSchema.optional(),
+    folder_id: idSchema.nullable().optional(),
+  })
+  .refine((v) => v.name_file !== undefined || v.folder_id !== undefined, 'No hay cambios');
 
 export const signUploadSchema = z.object({
   fileName: z

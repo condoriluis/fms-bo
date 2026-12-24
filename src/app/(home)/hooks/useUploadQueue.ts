@@ -33,7 +33,7 @@ const readLastFolder = () => {
 
 const isPending = (item: QueueItem) => item.status === 'queued' || item.status === 'error';
 
-export function useUploadQueue(providers: ProviderOption[], onUploaded: () => void) {
+export function useUploadQueue(providers: ProviderOption[], folderId: number | null, onUploaded: () => void) {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [chosen, setChosen] = useState<StorageFolder | null>(null);
   const [lastUsed, setLastUsed] = useState<string | null>(null);
@@ -129,7 +129,7 @@ export function useUploadQueue(providers: ProviderOption[], onUploaded: () => vo
     return added.length;
   };
 
-  const uploadOne = async (item: QueueItem, target: StorageFolder): Promise<boolean> => {
+  const uploadOne = async (item: QueueItem, target: StorageFolder, destination: number | null): Promise<boolean> => {
     const { id } = item;
     const name = item.name.trim() || stripExtension(item.file.name).slice(0, 200) || 'archivo';
     const controller = new AbortController();
@@ -162,6 +162,7 @@ export function useUploadQueue(providers: ProviderOption[], onUploaded: () => vo
             size_file: item.file.size,
             url_file: result.url,
             id_mailchimp: result.mailchimpId ?? null,
+            folder_id: destination,
           }),
         },
         'No se pudo registrar el archivo'
@@ -185,6 +186,8 @@ export function useUploadQueue(providers: ProviderOption[], onUploaded: () => vo
   const start = async () => {
     if (uploading || !ready.length) return;
     const target = folder;
+    // Se fija al empezar: se puede abrir otra carpeta mientras sube
+    const destination = folderId;
     const waiting = [...ready];
     setChosen(target);
     setUploading(true);
@@ -195,7 +198,7 @@ export function useUploadQueue(providers: ProviderOption[], onUploaded: () => vo
     const worker = async () => {
       for (let item = waiting.shift(); item; item = waiting.shift()) {
         if (removed.current.has(item.id)) continue;
-        if (await uploadOne(item, target)) done++;
+        if (await uploadOne(item, target, destination)) done++;
         else if (!removed.current.has(item.id)) failed++;
       }
     };

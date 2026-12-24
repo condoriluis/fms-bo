@@ -1,41 +1,34 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
+import { parseId } from '@/lib/api';
 import { requireUser } from '@/lib/auth-guard';
 import { db } from '@/lib/db';
-import { removeFromStorage, StorageError } from '@/lib/storage/remove';
+import { deleteForever, purgeExpired } from '@/lib/files/trash';
 
-const MAX_INT4 = 2_147_483_647;
-
-// DELETE: borra el archivo del proveedor y después su registro (solo admin)
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+// DELETE: mueve a la papelera. Con ?definitivo=1 borra del proveedor algo que
+// ya está en la papelera (solo admin)
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const guard = await requireUser('ADMIN');
   if (!guard.ok) return guard.response;
-
-  const id = Number((await params).id);
-  if (!Number.isSafeInteger(id) || id <= 0 || id > MAX_INT4) {
-    return NextResponse.json({ error: 'ID de archivo inválido' }, { status: 400 });
-  }
+  const id = await parseId(params);
+  if (!id.ok) return id.response;
+  const gone = () => NextResponse.json({ error: 'El archivo ya no existe' }, { status: 404 });
 
   try {
-    const file = await db.file.findUnique({ where: { id_file: id } });
-    if (!file) return NextResponse.json({ error: 'El archivo ya no existe' }, { status: 404 });
-
-    try {
-      await removeFromStorage(file);
-    } catch (error) {
-      // El registro se conserva para poder reintentar
-      console.error(`[archivos] no se pudo borrar ${id} de ${file.name_folder_file}:`, error);
-      const reason =
-        error instanceof StorageError
-          ? error.message
-          : `No se pudo eliminar el archivo de ${file.name_folder_file}`;
-      return NextResponse.json({ error: reason }, { status: 502 });
+    if (new URL(req.url).searchParams.get('definitivo') !== '1') {
+      const { count } = await db.file.updateMany({
+        where: { id_file: id.data, deleted_at: null },
+        data: { deleted_at: new Date() },
+      });
+      after(purgeExpired);
+      return count ? NextResponse.json({ ok: true }) : gone();
     }
 
-    // deleteMany no falla si otra petición borró el registro a la vez
-    await db.file.deleteMany({ where: { id_file: id } });
-    return NextResponse.json({ ok: true });
+    const file = await db.file.findFirst({ where: { id_file: id.data, deleted_at: { not: null } } });
+    if (!file) return gone();
+    const result = await deleteForever(file);
+    return result.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: result.reason }, { status: 502 });
   } catch (error) {
-    console.error(`[archivos] error eliminando ${id}:`, error);
+    console.error(`[archivos] error eliminando ${id.data}:`, error);
     return NextResponse.json({ error: 'Error al eliminar archivo' }, { status: 500 });
   }
 }
