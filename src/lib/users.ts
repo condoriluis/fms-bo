@@ -1,4 +1,5 @@
 import 'server-only';
+import bcrypt from 'bcryptjs';
 import { db, withRetry } from '@/lib/db';
 
 /**
@@ -19,4 +20,16 @@ export async function hasExistingAdmin(): Promise<boolean> {
     db.user.findFirst({ where: { role: 'ADMIN' }, select: { id: true } })
   );
   return admin !== null;
+}
+
+/** Cambia la contraseña y anula las sesiones abiertas. Devuelve false si la actual no es correcta. */
+export async function changePassword(id: number, current: string, next: string): Promise<boolean> {
+  const user = await db.user.findUnique({ where: { id }, select: { password: true } });
+  if (!user || !(await bcrypt.compare(current, user.password))) return false;
+  const { count } = await db.user.updateMany({
+    // Si otra petición la cambió mientras tanto, la actual ya no es esta
+    where: { id, active: true, password: user.password },
+    data: { password: await bcrypt.hash(next, 10), session_version: { increment: 1 } },
+  });
+  return count > 0;
 }

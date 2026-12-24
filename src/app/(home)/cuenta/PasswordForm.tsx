@@ -28,6 +28,7 @@ export function PasswordForm({ email }: { email: string }) {
     if ('error' in result) return setError('root', { message: result.error });
     reset();
     toast.success('Contraseña cambiada');
+    if (!result.signedIn) router.push('/login');
     router.refresh();
   };
 

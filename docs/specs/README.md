@@ -67,7 +67,7 @@ Notas de la implementación:
 - Accesibilidad comprobada con axe en ambos temas. Falta una prueba manual con lector de pantalla.
 
 ### Fase 4 — Producto (P2/P3)
-Hechas: `FEAT-01` a `FEAT-05` (sin etiquetas ni recuperación de contraseña por email). El resto, según la necesidad del negocio.
+Hechas: `FEAT-01`, `FEAT-03`, `FEAT-04` y `FEAT-05` (sin etiquetas ni recuperación de contraseña por email). `FEAT-02` se descartó: solo hay un administrador. El resto, según la necesidad del negocio.
 
 ## Decisiones que necesitan tu respuesta
 

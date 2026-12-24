@@ -39,9 +39,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (!user || !user.active || !valid) return null
 
         await clearAttempts(email, ip)
-        await db.user
-          .update({ where: { id: user.id }, data: { last_login_at: new Date() }, select: { id: true } })
-          .catch((error: unknown) => console.error("[login] último acceso:", error))
         return {
           id: String(user.id),
           name: user.name,

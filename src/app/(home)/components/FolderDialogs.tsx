@@ -1,11 +1,82 @@
 'use client';
 
 import { useState } from 'react';
-import { Folder, Home } from 'lucide-react';
-import { FormDialog, sendJson, useSubmit } from '@/components/dialogs/form-dialog';
-import { Input, Label, RadioGroup, RadioGroupItem } from '@/components/ui';
+import { Folder, Home, Loader2 } from 'lucide-react';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
+} from '@/components/ui';
+import { fetchJson } from '@/lib/fetch-json';
 import { filesLabel, type FileItem } from '@/lib/files/types';
 import { childrenOf, flattenTree, getPlacementIssue, pathTo, type FolderItem } from '@/lib/folders/tree';
+
+const FALLBACK = 'No se pudo completar la acción';
+const send = (url: string, method: string, body: unknown) =>
+  fetchJson(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, FALLBACK);
+
+/** Envío de un formulario: evita el doble envío y muestra el motivo del fallo. */
+function useSubmit(action: () => Promise<unknown>, onDone: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (reason) {
+      setError((reason as Error).message);
+      setBusy(false);
+      return;
+    }
+    onDone();
+  };
+  return { busy, error, submit };
+}
+
+interface FormDialogProps {
+  title: string;
+  description: string;
+  submitLabel: string;
+  destructive?: boolean;
+  disabled?: boolean;
+  form: ReturnType<typeof useSubmit>;
+  onClose: () => void;
+  children?: React.ReactNode;
+}
+
+function FormDialog({ title, description, submitLabel, destructive, disabled, form, onClose, children }: FormDialogProps) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && !form.busy && onClose()}>
+      <DialogContent className="max-h-[95dvh] grid-cols-1 overflow-y-auto" onCloseAutoFocus={(e) => e.preventDefault()}>
+        <form onSubmit={form.submit} className="grid min-w-0 gap-4">
+          <DialogHeader>
+            <DialogTitle className="pr-8 leading-snug break-words">{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+          {children}
+          {form.error && <p id="form-error" role="alert" className="text-sm text-destructive">{form.error}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={form.busy}>Cancelar</Button>
+            <Button type="submit" variant={destructive ? 'destructive' : 'default'} disabled={form.busy || disabled}>
+              {form.busy && <Loader2 className="animate-spin" />}
+              {submitLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 const ROOT = 'root';
 const toId = (value: string) => (value === ROOT ? null : Number(value));
@@ -53,8 +124,8 @@ export function FolderNameDialog({ folder, parent, onClose, onDone }: {
   const form = useSubmit(async () => {
     const next = name.trim();
     if (!next) throw new Error('El nombre no puede estar vacío');
-    if (folder) await sendJson(`/api/carpetas/${folder.id}`, 'PATCH', { name: next });
-    else await sendJson('/api/carpetas', 'POST', { name: next, parent_id: parent });
+    if (folder) await send(`/api/carpetas/${folder.id}`, 'PATCH', { name: next });
+    else await send('/api/carpetas', 'POST', { name: next, parent_id: parent });
   }, onDone);
 
   return (
@@ -93,8 +164,8 @@ export function MoveDialog({ item, folders, onClose, onDone }: {
   const form = useSubmit(
     () =>
       item.type === 'files'
-        ? sendJson('/api/archivos/lote', 'POST', { action: 'move', ids: item.files.map((f) => f.id_file), folder_id: toId(value) })
-        : sendJson(`/api/carpetas/${item.folder.id}`, 'PATCH', { parent_id: toId(value) }),
+        ? send('/api/archivos/lote', 'POST', { action: 'move', ids: item.files.map((f) => f.id_file), folder_id: toId(value) })
+        : send(`/api/carpetas/${item.folder.id}`, 'PATCH', { parent_id: toId(value) }),
     () => onDone(toId(value))
   );
 
@@ -133,7 +204,7 @@ export function DeleteFolderDialog({ folder, folders, onClose, onDone }: {
   const hasContent = folder.files > 0 || children.length > 0;
   const [value, setValue] = useState(folder.parent_id === null ? ROOT : String(folder.parent_id));
   const form = useSubmit(
-    () => sendJson(`/api/carpetas/${folder.id}`, 'DELETE', hasContent ? { move_to: toId(value) } : {}),
+    () => send(`/api/carpetas/${folder.id}`, 'DELETE', hasContent ? { move_to: toId(value) } : {}),
     onDone
   );
 

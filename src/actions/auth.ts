@@ -5,17 +5,15 @@ import { z } from 'zod'
 import {
   changePasswordSchema,
   loginSchema,
-  newPasswordSchema,
   registerSchema,
   type ChangePasswordInput,
-  type NewPasswordInput,
 } from '@/lib/validations/auth'
 import { getIp, signIn, RATE_LIMITED } from '@/lib/auth'
 import { isValidSetupToken } from '@/lib/setup-token'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth-guard'
 import { clearAttempts, registerAttempt } from '@/lib/login-throttle'
-import { changePassword, redeemLink } from '@/lib/user-admin'
+import { changePassword } from '@/lib/users'
 import { headers } from 'next/headers'
 import { CredentialsSignin } from 'next-auth'
 
@@ -103,16 +101,6 @@ export async function registerAction(values: z.infer<typeof registerSchema>) {
   }
 }
 
-/** Abre una sesión nueva tras cambiar la contraseña, que anula todas las anteriores. */
-async function openSession(email: string, password: string) {
-  // Los fallos previos con la contraseña olvidada no deben impedir entrar con la nueva
-  await clearAttempts(email, getIp(await headers()))
-  return signIn('credentials', { email, password, redirect: false }).then(
-    (result) => !result?.error,
-    () => false
-  )
-}
-
 export async function changePasswordAction(values: ChangePasswordInput) {
   const parsed = changePasswordSchema.safeParse(values)
   if (!parsed.success) return { error: 'Campos inválidos' }
@@ -121,28 +109,19 @@ export async function changePasswordAction(values: ChangePasswordInput) {
     const user = await getCurrentUser()
     if (!user) return { error: 'Tu sesión terminó. Vuelve a iniciar sesión.' }
     // Mismo límite que el login: con una sesión ajena no se puede adivinar la contraseña
-    if (!(await registerAttempt(user.email, getIp(await headers())))) return { error: TOO_MANY }
+    const ip = getIp(await headers())
+    if (!(await registerAttempt(user.email, ip))) return { error: TOO_MANY }
     const { current, password } = parsed.data
     if (!(await changePassword(user.id, current, password))) return { error: 'La contraseña actual no es correcta' }
-    await openSession(user.email, password)
-    return { success: true }
+    await clearAttempts(user.email, ip)
+    // Al cambiarla se anulan todas las sesiones, también esta: se abre una nueva
+    const signedIn = await signIn('credentials', { email: user.email, password, redirect: false }).then(
+      (result) => !result?.error,
+      () => false
+    )
+    return { success: true, signedIn }
   } catch (error) {
     console.error('[cuenta]', error)
     return { error: 'No se pudo cambiar la contraseña. Inténtalo de nuevo.' }
-  }
-}
-
-/** Elige contraseña con el enlace que envió un administrador. */
-export async function redeemLinkAction(token: string, values: NewPasswordInput) {
-  const parsed = newPasswordSchema.safeParse(values)
-  if (!parsed.success || typeof token !== 'string') return { error: 'Campos inválidos' }
-
-  try {
-    const email = await redeemLink(token, parsed.data.password)
-    if (!email) return { error: 'Este enlace ya no sirve. Pide uno nuevo a un administrador.' }
-    return { success: true, signedIn: await openSession(email, parsed.data.password) }
-  } catch (error) {
-    console.error('[acceso]', error)
-    return { error: 'No se pudo guardar la contraseña. Inténtalo de nuevo.' }
   }
 }

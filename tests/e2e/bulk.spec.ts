@@ -41,6 +41,7 @@ test('selección múltiple: rango, copiar, mover, eliminar y deshacer', async ({
 
   // Al cambiar lo que se ve, no queda nada seleccionado a escondidas
   await page.getByRole('searchbox').fill('Doc 2');
+  await expect(rows(page)).toHaveCount(11);
   await expect(bar).toHaveCount(0);
   await page.getByRole('searchbox').fill('');
   await expect(rows(page)).toHaveCount(24);

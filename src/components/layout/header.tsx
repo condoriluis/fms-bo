@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { useTheme } from 'next-themes';
-import { ChevronDown, FolderOpen, LogOut, Monitor, Moon, Sun, Trash2, UserRound, Users } from 'lucide-react';
+import { ChevronDown, FolderOpen, LogOut, Monitor, Moon, Sun, Trash2, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Button,
@@ -81,10 +81,7 @@ export function Header({ user }: { user: { name: string; role?: string } | null 
                 <>
                   <DropdownMenuSeparator />
                   {user.role === 'ADMIN' && (
-                    <>
-                      <DropdownMenuItem asChild><Link href="/papelera"><Trash2 /> Papelera</Link></DropdownMenuItem>
-                      <DropdownMenuItem asChild><Link href="/usuarios"><Users /> Usuarios</Link></DropdownMenuItem>
-                    </>
+                    <DropdownMenuItem asChild><Link href="/papelera"><Trash2 /> Papelera</Link></DropdownMenuItem>
                   )}
                   <DropdownMenuItem asChild><Link href="/cuenta"><UserRound /> Mi cuenta</Link></DropdownMenuItem>
                   <DropdownMenuItem onSelect={logout}><LogOut /> Salir</DropdownMenuItem>
