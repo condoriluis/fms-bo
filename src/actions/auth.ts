@@ -9,16 +9,6 @@ import { db } from '@/lib/db'
 import { CredentialsSignin } from 'next-auth'
 
 /**
- * Verifica si ya existe un admin en la base de datos
- */
-export async function hasExistingAdmin() {
-  const admin = await db.user.findFirst({
-    where: { role: 'ADMIN' },
-  })
-  return !!admin
-}
-
-/**
  * Inicia sesión de un usuario
  */
 export async function loginAction(values: z.infer<typeof loginSchema>) {

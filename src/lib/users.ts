@@ -14,3 +14,8 @@ export async function findUserByEmail(email: string) {
   const matches = candidates.filter((u) => u.email.toLowerCase() === email.toLowerCase());
   return matches.find((u) => u.email === email) ?? matches[0] ?? null;
 }
+
+export async function hasExistingAdmin(): Promise<boolean> {
+  const admin = await db.user.findFirst({ where: { role: 'ADMIN' }, select: { id: true } });
+  return admin !== null;
+}

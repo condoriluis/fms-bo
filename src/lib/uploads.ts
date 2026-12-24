@@ -1,4 +1,3 @@
-import type { QueuedFile } from '@/lib/constants/typeFile';
 import type { StorageFolder } from '@/lib/storage/rules';
 
 export interface UploadResult {
@@ -239,21 +238,19 @@ async function uploadToVimeo(
 
 export async function uploadToStorage(
   folder: StorageFolder,
-  file: QueuedFile,
+  { file: original, mime, name }: { file: File; mime: string; name: string },
   options: UploadOptions = {}
 ): Promise<UploadResult> {
-  const original = file.__originalFile;
-
   switch (folder) {
     case 'Server':
       return uploadViaApi('/api/storage/server', original, options);
     case 'AWS S3':
-      return uploadToS3(original, file.type_file, options);
+      return uploadToS3(original, mime, options);
     case 'Cloudinary':
-      return uploadToCloudinary(original, file.type_file, options);
+      return uploadToCloudinary(original, mime, options);
     case 'Mailchimp':
       return uploadViaApi('/api/storage/mailchimp', original, options);
     case 'Vimeo':
-      return uploadToVimeo(original, file.type_file, file.name_file, options);
+      return uploadToVimeo(original, mime, name, options);
   }
 }

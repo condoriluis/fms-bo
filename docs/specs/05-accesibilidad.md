@@ -2,7 +2,7 @@
 
 Objetivo: WCAG 2.2 nivel AA.
 
-## A11Y-01 · Botones y enlaces anidados — P1 · S
+## ✅ A11Y-01 · Botones y enlaces anidados — P1 · S
 
 **Problema (comprobado).** En la cuadrícula, toda la miniatura es un `<button>` que contiene el enlace "abrir" y el botón "copiar". Es HTML inválido, React lo reporta como error, y copiar **también abre la vista previa**.
 
@@ -11,7 +11,7 @@ Objetivo: WCAG 2.2 nivel AA.
 - [ ] Copiar no abre la vista previa.
 - [ ] Consola sin errores de anidamiento.
 
-## A11Y-02 · Nombres accesibles — P1 · S
+## ✅ A11Y-02 · Nombres accesibles — P1 · S
 
 **Problema.** 28 botones visibles sin nombre y 13 campos sin etiqueta en una lista de 10 archivos.
 
@@ -28,7 +28,7 @@ Objetivo: WCAG 2.2 nivel AA.
 
 - [ ] `axe` sin fallos en `button-name`, `label` ni `select-name`.
 
-## A11Y-03 · Uso completo con teclado y táctil — P1 · M
+## ✅ A11Y-03 · Uso completo con teclado y táctil — P1 · M
 
 - Copiar en cuadrícula solo aparece con el ratón encima: en táctil no se ve y con teclado recibe foco siendo invisible. Usar `group-focus-within:opacity-100` y mostrarlo siempre con `@media (hover: none)`.
 - La zona de arrastre debe tener dentro un botón real "Selecciona archivos".
@@ -38,7 +38,7 @@ Objetivo: WCAG 2.2 nivel AA.
 
 - [ ] Subir, renombrar, copiar, ver y eliminar sin ratón, con foco siempre visible.
 
-## A11Y-04 · Estructura — P2 · S
+## ✅ A11Y-04 · Estructura — P2 · S
 
 - Un solo `<main>` (hoy 2: layout y página; también en `loading.tsx`).
 - Un `<h1>`: "Archivos". Hoy no hay ninguno, y el pie usa `<h3>`.
@@ -47,7 +47,7 @@ Objetivo: WCAG 2.2 nivel AA.
 
 - [ ] Encabezados sin saltos de nivel.
 
-## A11Y-05 · Contraste — P1 · S
+## ✅ A11Y-05 · Contraste — P1 · S
 
 - Enlaces en tema oscuro: 3,42:1. Usar `dark:text-blue-400`.
 - "TOTAL" a 10 px y 50 % de opacidad: subir a 12 px sin opacidad.
@@ -56,7 +56,7 @@ Objetivo: WCAG 2.2 nivel AA.
 
 - [ ] Texto normal ≥ 4,5:1 y controles ≥ 3:1 en ambos temas.
 
-## A11Y-06 · Cambios anunciados — P2 · S
+## ✅ A11Y-06 · Cambios anunciados — P2 · S
 
 - Región `aria-live="polite"` para "5 resultados" y el fin de cada subida.
 - Progreso con `role="progressbar"` y `aria-valuenow`.
@@ -64,7 +64,7 @@ Objetivo: WCAG 2.2 nivel AA.
 
 - [ ] Un lector de pantalla anuncia resultados, progreso y borrado.
 
-## A11Y-07 · Formularios — P2 · S
+## ✅ A11Y-07 · Formularios — P2 · S
 
 - `aria-invalid` y `aria-describedby` en los errores de login y registro.
 - `autoComplete`: `name`, `email` y `new-password` en registro.
@@ -72,7 +72,7 @@ Objetivo: WCAG 2.2 nivel AA.
 
 - [ ] El error se lee al enfocar el campo.
 
-## A11Y-08 · Movimiento reducido — P3 · S
+## ✅ A11Y-08 · Movimiento reducido — P3 · S
 
 Respetar `prefers-reduced-motion`: usar `motion-reduce:` en zoom, pulsos y desplazamientos.
 

@@ -99,3 +99,48 @@ test('el email no distingue mayúsculas, tampoco en cuentas antiguas', async ({ 
   const session = await (await ctx.get('/api/auth/session')).json();
   expect(session.user.role).toBe('ADMIN');
 });
+
+test('paginación: recorre todo una vez, con empates y borrados a mitad', async ({ baseURL }) => {
+  await createUser('user@test.invalid', 'USER');
+  await db.file.createMany({
+    data: Array.from({ length: 57 }, (_, i) => ({
+      name_file: ['Ángel', 'angel', 'Zeta', 'ñandú', 'nube'][i % 5]!, name_folder_file: 'AWS S3',
+      extension_file: 'txt', type_file: 'text/plain', size_file: i % 3, url_file: 'https://x.invalid',
+      date_created_file: new Date(Date.UTC(2026, 0, 1 + (i % 4), 0, 0, 0, i % 2)),
+    })),
+  });
+  const ctx = await newContext(baseURL!);
+  await login(ctx, 'user@test.invalid');
+
+  type Page = { items: Array<{ id_file: number; name_file: string }>; nextCursor: string | null; total: number };
+  const getPage = async (orden: string, cursor: string | null): Promise<Page> => {
+    const res = await ctx.get('/api/archivos', { params: { orden, limite: 10, ...(cursor && { cursor }) } });
+    expect(res.status(), orden).toBe(200);
+    return res.json();
+  };
+  const names: Record<string, string[]> = {};
+  for (const orden of ['recientes', 'antiguos', 'nombre', 'nombre-desc', 'pesados', 'livianos']) {
+    const ids: number[] = [];
+    names[orden] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Page = await getPage(orden, cursor);
+      expect(page.total).toBe(57);
+      ids.push(...page.items.map((f) => f.id_file));
+      names[orden].push(...page.items.map((f) => f.name_file));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(new Set(ids).size, orden).toBe(57);
+    expect(ids, orden).toHaveLength(57);
+  }
+  expect(names.nombre![0]!.toLowerCase()).toMatch(/^[aá]ngel$/);
+  expect([...new Set(names.nombre)].slice(-3)).toEqual(['nube', 'ñandú', 'Zeta']);
+
+  const first = await (await ctx.get('/api/archivos?limite=10')).json();
+  await db.file.delete({ where: { id_file: first.items.at(-1).id_file } });
+  const second = await (await ctx.get(`/api/archivos?limite=100&cursor=${first.nextCursor}`)).json();
+  expect(second.items).toHaveLength(47);
+
+  expect((await ctx.get('/api/archivos?cursor=roto')).status()).toBe(400);
+  expect((await ctx.get('/api/archivos?orden=x&tipo=y&origen=z&limite=-5&q=%00%27')).status()).toBe(200);
+});

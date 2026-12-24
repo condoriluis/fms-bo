@@ -52,7 +52,7 @@ Que un administrador suba y encuentre un archivo sin leer instrucciones, y que u
 
 ---
 
-## UX-01 · Unificar componentes — P1 · M · hacer primero
+## ✅ UX-01 · Unificar componentes — P1 · M · hacer primero
 
 **Problema.** `FilesClient.tsx` (522 líneas) incluye la vista móvil completa; tabla y cuadrícula repiten nombre editable, borrado, spinner y vista previa. Ya hay diferencias entre ellas: permisos y miniatura de Vimeo.
 
@@ -77,7 +77,7 @@ src/app/(home)/
 - [ ] Sin JSX duplicado entre vistas.
 - [ ] Un solo diálogo de borrado y uno de vista previa montados.
 
-## UX-02 · Textos en español — P1 · S · depende de D4
+## ✅ UX-02 · Textos en español — P1 · S · depende de D4
 
 | Actual | Nuevo |
 |---|---|
@@ -97,7 +97,7 @@ Reglas: tuteo, verbo primero en botones, errores con causa y solución. Reunir l
 
 - [ ] Ningún texto visible en inglés, salvo marcas.
 
-## UX-03 · Barra de herramientas y filtros — P1 · M
+## ✅ UX-03 · Barra de herramientas y filtros — P1 · M
 
 - **Buscador**: sin botón de lupa (hoy no hace nada); icono dentro del campo, botón para borrar y atajo `/`.
 - **Tipo** por categoría (Imagen, Video, Audio, Documento, Comprimido) en vez de `application/x-zip-compressed`.
@@ -111,7 +111,7 @@ Reglas: tuteo, verbo primero en botones, errores con causa y solución. Reunir l
 - [ ] Los filtros activos se ven y se quitan de un clic.
 - [ ] La vista elegida se mantiene al recargar.
 
-## UX-04 · Lista más compacta — P1 · M
+## ✅ UX-04 · Lista más compacta — P1 · M
 
 - Miniatura de 40 px y fila de 56 px: unas 10 filas visibles en lugar de 4.
 - Nombre como texto, con extensión en gris y truncado en el medio (`informe-anual…2026.pdf`) y `title` completo.
@@ -124,7 +124,7 @@ Reglas: tuteo, verbo primero en botones, errores con causa y solución. Reunir l
 - [ ] En 1366 × 900 se ven 9 filas o más.
 - [ ] Sin desplazamiento horizontal desde 360 px.
 
-## UX-05 · Nuevo flujo de subida — P1 · L
+## ✅ UX-05 · Nuevo flujo de subida — P1 · L
 
 **Hoy:** añadir → los controles cambian de función → elegir destino → "Start Up" → spinner sin progreso.
 
@@ -159,7 +159,7 @@ Reglas: tuteo, verbo primero en botones, errores con causa y solución. Reunir l
 - [ ] Nada falla por formato o tamaño después de empezar.
 - [ ] El enlace se copia desde el propio diálogo.
 
-## UX-06 · Cuadrícula — P2 · M
+## ✅ UX-06 · Cuadrícula — P2 · M
 
 - Proporción 4:3; hoy es cuadrada con un icono pequeño y mucho vacío.
 - 2 / 3 / 4 / 5 columnas según el ancho (falta el salto de `md`).
@@ -170,7 +170,7 @@ Reglas: tuteo, verbo primero en botones, errores con causa y solución. Reunir l
 
 - [ ] Mismas acciones que en la lista.
 
-## UX-07 · Móvil — P1 · M
+## ✅ UX-07 · Móvil — P1 · M
 
 - Cabecera de una línea y filtros en panel inferior con contador de activos.
 - Tarjeta de dos líneas: hoy mide unos 185 px.
@@ -182,7 +182,7 @@ Reglas: tuteo, verbo primero en botones, errores con causa y solución. Reunir l
 - [ ] En 390 × 844 se ven 5 archivos o más sin desplazarse.
 - [ ] Ningún elemento flotante tapa acciones.
 
-## UX-08 · Vista previa — P2 · M
+## ✅ UX-08 · Vista previa — P2 · M
 
 - Anterior / siguiente con botones y flechas; `Esc` cierra.
 - Detalles: tipo, tamaño, dimensiones, origen, fechas y enlace con botón copiar.
@@ -192,7 +192,7 @@ Reglas: tuteo, verbo primero en botones, errores con causa y solución. Reunir l
 
 - [ ] Se recorren todos los resultados sin cerrar.
 
-## UX-09 · Estados vacíos, carga y error — P1 · S
+## ✅ UX-09 · Estados vacíos, carga y error — P1 · S
 
 Hoy un único mensaje sirve para todo.
 
@@ -208,7 +208,7 @@ El esqueleto debe coincidir con el diseño final; hoy muestra 4 proveedores y ha
 
 - [ ] Cada estado tiene su mensaje y salida.
 
-## UX-10 · Iconos y color — P2 · S
+## ✅ UX-10 · Iconos y color — P2 · S
 
 - Sustituir los PNG (el de ZIP copia el logo de WinRAR; el negro casi no se ve en oscuro; audio y video comparten "MPEG") por iconos de `lucide-react`:
 
@@ -227,7 +227,7 @@ El esqueleto debe coincidir con el diseño final; hoy muestra 4 proveedores y ha
 
 - [ ] Sin colores fijos en `(home)`; todo legible en ambos temas.
 
-## UX-11 · Cabecera, pie y páginas auxiliares — P2 · S
+## ✅ UX-11 · Cabecera, pie y páginas auxiliares — P2 · S
 
 - **Cabecera**: menú de usuario con nombre, rol, tema y salir. Icono de carpeta en lugar de casa, como en el login. Mismo ancho máximo que el contenido (hoy 1280 y 1400: no se alinean).
 - **Pie**: una línea. Hoy ocupa unos 300 px, enlaza a las portadas de GitHub, Twitter y YouTube, y enumera la tecnología interna, que no aporta al usuario.
@@ -236,7 +236,7 @@ El esqueleto debe coincidir con el diseño final; hoy muestra 4 proveedores y ha
 
 - [ ] Ningún enlace genérico; login y registro comparten componente.
 
-## UX-12 · Borrado más seguro — P1 · S
+## ✅ UX-12 · Borrado más seguro — P1 · S
 
 - El diálogo muestra miniatura y **nombre**: "¿Eliminar *Foto 2.png*?". Hoy no dice qué archivo se borra.
 - Texto: "Los sitios que usen este enlace dejarán de mostrarlo".

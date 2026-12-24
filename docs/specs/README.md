@@ -1,7 +1,7 @@
 # Specs de mejora — FMS-BO
 
 Auditoría y plan de trabajo del repositorio en el commit `d005f16` (24-12-2026).
-**Estado:** Fases 1 y 2 implementadas, salvo `ALM-04` y parte de `ALM-05`. Las tareas hechas llevan ✅.
+**Estado:** Fases 1, 2 y 3 implementadas, salvo `ALM-04`, parte de `ALM-05` y parte de `PERF-06`. Las tareas hechas llevan ✅.
 El diagnóstico y los apartados "Problema" describen la app **antes** de los cambios.
 
 | # | Documento | Contenido |
@@ -53,9 +53,19 @@ Notas de la implementación:
 - Tests con `node:test` y Playwright, sin Vitest. Falta accesibilidad con axe (Fase 3) y Dependabot.
 - Para que el CI impida fusionar hay que proteger la rama `main` en GitHub.
 
-### Fase 3 — Experiencia (P1/P2)
+### Fase 3 — Experiencia (P1/P2) · ✅ implementada
 `UX-01` a `UX-12`, `A11Y-01` a `A11Y-08` y `PERF-01` a `PERF-06`.
-Empieza por `UX-01` (unificar componentes): evita corregir lo mismo tres veces.
+
+Notas de la implementación:
+- **Sin cambios en la base de datos.** La paginación usa SQL con cursor. Los índices propuestos en `PERF-01` no se crearon: con 5 000 archivos la consulta tarda unos 20 ms en local.
+- Lista y móvil son **el mismo componente** (`FileTable`), que se reduce a dos líneas por archivo.
+- Renombrar abre un diálogo (también con `F2`) en vez de editar la fila.
+- La búsqueda distingue acentos: "catalogo" no encuentra "Catálogo".
+- Miniaturas (`PERF-06`): Cloudinary sirve versiones reducidas y todas cargan de forma diferida. S3 y Mailchimp siguen usando la imagen original, porque `next/image` tiene coste por uso en Vercel.
+- Miniaturas de Vimeo: los intentos se cuentan en memoria. Las columnas propuestas en `PERF-02` irían con `ALM-04`.
+- Fuentes: se quitaron todas las que se descargaban y se usa la del sistema, que es la que ya se veía.
+- Los nombres largos se cortan al final, no en el medio; la extensión siempre se ve.
+- Accesibilidad comprobada con axe en ambos temas. Falta una prueba manual con lector de pantalla.
 
 ### Fase 4 — Producto (P2/P3)
 `FEAT-01` en adelante, según la necesidad del negocio.
@@ -66,7 +76,7 @@ Empieza por `UX-01` (unificar componentes): evita corregir lo mismo tres veces.
 |---|---|---|---|
 | D1 | ✅ Resuelta: listado privado. Los enlaces directos a archivos siguen abiertos. | Privado por defecto; compartir archivo a archivo con `FEAT-06` | SEG-04 |
 | D2 | ✅ Resuelta: Vercel. | En Vercel, retirar "Server" | ALM-01 |
-| D3 | ¿Qué puede hacer el rol `USER`? | Solo ver, copiar y descargar | SEG-02, FEAT-02 |
-| D4 | ¿Idioma de la interfaz? Hoy mezcla español e inglés. | Español | UX-02 |
+| D3 | ✅ Aplicada la recomendación. ¿Qué puede hacer el rol `USER`? | Solo ver, copiar y descargar | SEG-02, FEAT-02 |
+| D4 | ✅ Aplicada la recomendación. ¿Idioma de la interfaz? Hoy mezcla español e inglés. | Español | UX-02 |
 
 Las specs están escritas suponiendo la recomendación.

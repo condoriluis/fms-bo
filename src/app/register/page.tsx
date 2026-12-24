@@ -1,23 +1,26 @@
-import { redirect, notFound } from 'next/navigation'
-import RegisterForm from './RegisterForm'
-import { hasExistingAdmin } from '@/actions/auth'
-import { auth } from '@/lib/auth'
-import { isSetupTokenRequired } from '@/lib/setup-token'
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { AuthCard } from '@/components/auth/auth-card';
+import { DbUnavailable } from '@/components/db-unavailable';
+import { isSetupTokenRequired } from '@/lib/setup-token';
+import { hasExistingAdmin } from '@/lib/users';
+import { RegisterForm } from './RegisterForm';
 
-export const dynamic = 'force-dynamic'
+export const metadata: Metadata = { title: 'Crear cuenta' };
+export const dynamic = 'force-dynamic';
 
 export default async function RegisterPage() {
-  // Verifica si ya hay un admin
-  const hasAdmin = await hasExistingAdmin()
-  if (hasAdmin) {
-    notFound() // Muestra 404 si ya existe un admin
-  }
+  const hasAdmin = await hasExistingAdmin().catch(() => null);
+  if (hasAdmin === null) return <main><DbUnavailable /></main>;
+  if (hasAdmin) notFound(); // Solo se registra el primer administrador
 
-  // Verifica si el usuario ya está autenticado
-  const session = await auth()
-  if (session?.user) {
-    redirect('/')
-  }
-
-  return <RegisterForm needsSetupToken={isSetupTokenRequired()} />
+  return (
+    <AuthCard
+      title="Crear cuenta"
+      description="Registra el primer administrador"
+      footer={{ text: '¿Ya tienes cuenta?', href: '/login', link: 'Inicia sesión' }}
+    >
+      <RegisterForm needsSetupToken={isSetupTokenRequired()} />
+    </AuthCard>
+  );
 }

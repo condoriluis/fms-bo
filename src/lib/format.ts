@@ -19,3 +19,16 @@ export const formatDate = (value: Date | string) => dateFormat.format(new Date(v
 
 export const formatDateTime = (value: Date | string) =>
   `${formatDate(value)} ${timeFormat.format(new Date(value))}`;
+
+const UNITS = ['B', 'KB', 'MB', 'GB'];
+
+export function formatBytes(bytes: number | null): string {
+  let value = Math.max(0, bytes ?? 0);
+  let unit = 0;
+  while (value >= 1024 && unit < UNITS.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const digits = unit > 1 && value < 100 ? 1 : 0;
+  return `${value.toLocaleString('es', { maximumFractionDigits: digits })} ${UNITS[unit]}`;
+}

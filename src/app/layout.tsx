@@ -2,8 +2,6 @@ import type { Metadata } from 'next';
 
 import '@/styles/globals.css';
 import { RootProvider } from '@/providers';
-import { fontVariables } from '@/lib/fonts';
-import { cn } from '@/lib/utils';
 
 export async function generateMetadata(): Promise<Metadata> {
   try {
@@ -47,7 +45,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang='es' suppressHydrationWarning>
-      <body className={cn(fontVariables, 'antialiased')} suppressHydrationWarning>
+      <body className='antialiased'>
         <RootProvider>
           {children}
         </RootProvider>
