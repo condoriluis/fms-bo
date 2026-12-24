@@ -57,9 +57,6 @@ export function LoginForm() {
         {isSubmitting && <Loader2 className="animate-spin" />}
         {isSubmitting ? 'Entrando…' : 'Iniciar sesión'}
       </Button>
-      <p className="text-center text-sm text-muted-foreground">
-        ¿Olvidaste tu contraseña? Pide un enlace nuevo a un administrador.
-      </p>
     </form>
   );
 }

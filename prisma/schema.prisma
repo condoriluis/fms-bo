@@ -52,6 +52,7 @@ model User {
   active          Boolean     @default(true)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
+  /// Sin uso, igual que access_links
   last_login_at   DateTime?   @db.Timestamptz(3)
   /// Al subir, las sesiones anteriores dejan de valer
   session_version Int         @default(0)
@@ -60,7 +61,7 @@ model User {
   @@map("users")
 }
 
-/// Enlace de un solo uso para elegir contraseña
+/// Sin uso: quedó de la gestión de usuarios, que se retiró (un solo administrador)
 model AccessLink {
   user_id    Int      @id
   user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)

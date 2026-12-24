@@ -30,24 +30,9 @@ Requieren terminar antes la Fase 1. Las que cambian la base de datos dependen de
 - [ ] Si fallan 2 de 10, se eliminan 8 y se explican los 2.
 - [ ] Al cambiar filtros se limpia la selección, para no borrar lo que no se ve.
 
-## ✅ FEAT-02 · Gestión de usuarios
+## ❌ FEAT-02 · Gestión de usuarios
 
-> Implementada en `/usuarios`, con enlace de un solo uso para copiar (48 h), sin email. La tabla `access_links` guarda solo el hash. Nadie puede cambiar su propio rol ni desactivarse. Las invitaciones sin aceptar se pueden eliminar.
-
-Hoy solo puede existir un administrador y no hay forma de crear más cuentas, aunque el modelo ya tiene `role` y `active`.
-
-- `/admin/usuarios`: tabla con nombre, email, rol, estado y último acceso.
-- Crear con invitación por email; sin servicio de email, enlace de un solo uso para copiar.
-- Cambiar rol, desactivar y reactivar.
-
-| Acción | Visitante | USER | ADMIN |
-|---|---|---|---|
-| Ver y copiar | según D1 | ✔ | ✔ |
-| Subir, renombrar, eliminar | — | — | ✔ |
-| Usuarios, papelera, actividad | — | — | ✔ |
-
-- [ ] No se puede desactivar ni degradar al último administrador, ni con dos peticiones a la vez.
-- [ ] Desactivar corta el acceso en la siguiente petición.
+Descartada por decisión del dueño (24/12/2026): es un gestor de contenido con **un solo administrador**. Se llegó a publicar y se retiró. La tabla `access_links` y la columna `users.last_login_at` quedan sin uso.
 
 ## ✅ FEAT-03 · Papelera
 
@@ -64,7 +49,7 @@ Hoy solo puede existir un administrador y no hay forma de crear más cuentas, au
 
 ## ✅ FEAT-04 · Contraseñas
 
-> Implementada sin email: se cambia en `/cuenta`, y si se olvida, un administrador crea un enlace. `users.session_version` cierra las demás sesiones. La recuperación por email queda pendiente de un servicio de correo. `password_reset_tokens` sigue sin usarse.
+> Implementada sin email: se cambia en `/cuenta`. `users.session_version` cierra las demás sesiones. La recuperación por email queda pendiente de un servicio de correo. `password_reset_tokens` sigue sin usarse.
 
 La tabla `password_reset_tokens` existe pero nadie la usa: hoy, perder la contraseña del admin obliga a tocar la base de datos.
 
