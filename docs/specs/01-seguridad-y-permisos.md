@@ -100,7 +100,7 @@ export interface StorageProvider {
 - [ ] Si el proveedor falla, el registro se conserva y se muestra el motivo.
 - [ ] Repetir un borrado ya hecho devuelve 404, sin error 500.
 
-## SEG-04 · Acceso al listado — P1 · S · depende de D1
+## ✅ SEG-04 · Acceso al listado — P1 · S · depende de D1
 
 **Problema.** `/` y `GET /api/archivos` entregan todo a cualquiera, y `robots.ts` permite indexarlo.
 
@@ -116,7 +116,7 @@ La comprobación va en cada página y ruta; un `proxy.ts` de Next puede redirigi
 **Criterios de aceptación**
 - [ ] Sin sesión: `/` redirige y la API da 401.
 
-## SEG-05 · Sesiones que respeten cambios de rol y bajas — P1 · S
+## ✅ SEG-05 · Sesiones que respeten cambios de rol y bajas — P1 · S
 
 **Problema.** El JWT guarda el rol del momento del login. Un usuario desactivado o degradado conserva acceso hasta que caduque (30 días por defecto).
 
@@ -126,7 +126,7 @@ La comprobación va en cada página y ruta; un `proxy.ts` de Next puede redirigi
 - [ ] Al poner `active = false`, la siguiente petición da 401.
 - [ ] Al pasar de ADMIN a USER, la siguiente subida da 403.
 
-## SEG-06 · Validar todo lo que entra — P1 · M
+## ✅ SEG-06 · Validar todo lo que entra — P1 · M
 
 **Problema**
 - `POST /api/archivos` acepta `javascript:` como URL (acaba en un `href`), carpetas inexistentes y tipos no textuales.
@@ -160,7 +160,7 @@ export const renameSchema = z.object({ name_file: z.string().trim().min(1).max(2
 - [ ] `javascript:`, carpeta desconocida, JSON roto y extensión `html` → 400.
 - [ ] Un HTML renombrado a `.png` se rechaza en Server y Mailchimp.
 
-## SEG-07 · Proteger el login — P1 · M
+## ✅ SEG-07 · Proteger el login — P1 · M
 
 **Problema.** Intentos ilimitados, y el tiempo de respuesta delata si un email existe (109 ms frente a 9 ms).
 
@@ -173,7 +173,7 @@ export const renameSchema = z.object({ name_file: z.string().trim().min(1).max(2
 - [ ] El sexto intento fallido se bloquea aunque la contraseña sea correcta.
 - [ ] La diferencia de tiempo entre email existente e inexistente es inferior a 20 ms de mediana.
 
-## SEG-08 · Registro del primer admin — P1 · S
+## ✅ SEG-08 · Registro del primer admin — P1 · S
 
 **Problema**
 - En un despliegue nuevo, el primero que abra `/register` se queda con la cuenta de administrador.
@@ -194,7 +194,7 @@ export const renameSchema = z.object({ name_file: z.string().trim().min(1).max(2
 - [ ] Dos registros en paralelo crean un solo administrador.
 - [ ] `ADMIN@example.com` entra en la cuenta `admin@example.com`.
 
-## SEG-09 · Cabeceras de seguridad — P2 · S
+## ✅ SEG-09 · Cabeceras de seguridad — P2 · S
 
 **Cambio** en `next.config.ts`: `poweredByHeader: false` y `headers()` con:
 

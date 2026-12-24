@@ -29,7 +29,7 @@ model User {
   name      String   @db.VarChar(100)
   email     String   @unique @db.VarChar(150)
   password  String   @db.VarChar(255)
-  role      UserRole @default(ADMIN)
+  role      UserRole @default(USER)
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -46,6 +46,14 @@ model PasswordResetToken {
 
   @@index([email])
   @@map("password_reset_tokens")
+}
+
+model LoginAttempt {
+  key          String   @id @db.VarChar(64)
+  count        Int
+  window_start DateTime @db.Timestamptz(3)
+
+  @@map("login_attempts")
 }
 
 enum UserRole {

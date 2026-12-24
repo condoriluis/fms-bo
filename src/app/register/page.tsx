@@ -2,6 +2,7 @@ import { redirect, notFound } from 'next/navigation'
 import RegisterForm from './RegisterForm'
 import { hasExistingAdmin } from '@/actions/auth'
 import { auth } from '@/lib/auth'
+import { isSetupTokenRequired } from '@/lib/setup-token'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,5 +19,5 @@ export default async function RegisterPage() {
     redirect('/')
   }
 
-  return <RegisterForm />
+  return <RegisterForm needsSetupToken={isSetupTokenRequired()} />
 }

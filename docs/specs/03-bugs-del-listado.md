@@ -22,7 +22,7 @@ date_updated_file: f.date_updated_file ?? f.date_created_file,
 - [ ] Más recientes / más antiguos ordenan bien.
 - [ ] Renombrar actualiza la fecha; completar una miniatura de Vimeo no.
 
-## BUG-02 · Renombrar escribiendo en la tabla — P1 · M
+## ✅ BUG-02 · Renombrar escribiendo en la tabla — P1 · M
 
 **Problema.** Cada tecla modifica la lista real, que se filtra y ordena al momento:
 - Buscando "Foto 7", borrar una letra hace **desaparecer la fila** a media edición.
@@ -42,7 +42,7 @@ date_updated_file: f.date_updated_file ?? f.date_created_file,
 - [ ] La fila no se mueve ni desaparece mientras se escribe.
 - [ ] Con la red cortada, vuelve el nombre original y aparece un error.
 
-## BUG-03 · No se puede renombrar antes de subir — P1 · S
+## ✅ BUG-03 · No se puede renombrar antes de subir — P1 · S
 
 **Problema.** El campo de un archivo pendiente parece editable pero ignora lo que se escribe: el cambio se aplica a `files`, y los pendientes están en `selectedFiles`. La intención era dejarlo en solo lectura, pero la condición (`selected && !url_file`) nunca se cumple porque `url_file` lleva una URL `blob:`.
 
@@ -51,7 +51,7 @@ date_updated_file: f.date_updated_file ?? f.date_created_file,
 **Criterios de aceptación**
 - [ ] El nombre escrito antes de subir es el que se guarda.
 
-## BUG-04 · "Mostrar más" y contador incorrectos — P1 · S
+## ✅ BUG-04 · "Mostrar más" y contador incorrectos — P1 · S
 
 **Problema.** El botón compara con el total sin filtrar: aparece aunque no haya más resultados. El contador filtrado cuenta solo lo visible (máximo 10) y no reacciona al filtro de tipo.
 
@@ -69,7 +69,7 @@ Reiniciar `visibleCount` al cambiar búsqueda, filtro u orden. Texto: "Mostrando
 - [ ] Con 1 resultado no aparece el botón.
 - [ ] Filtrar por PNG con 5 archivos muestra 5.
 
-## BUG-05 · Archivos invisibles — P2 · S
+## ✅ BUG-05 · Archivos invisibles — P2 · S
 
 **Problema.** Un registro con carpeta fuera de la lista fija no se muestra nunca, ni con todos los filtros activos. Se cuenta en el total, así que los números no cuadran.
 
@@ -78,7 +78,7 @@ Reiniciar `visibleCount` al cambiar búsqueda, filtro u orden. Texto: "Mostrando
 **Criterios de aceptación**
 - [ ] Un registro con carpeta desconocida aparece, con la etiqueta "Otro".
 
-## BUG-06 · Tras registrarse parece que no hay sesión — P1 · S
+## ✅ BUG-06 · Tras registrarse parece que no hay sesión — P1 · S
 
 **Problema.** El primer admin se registra y entra, pero la cabecera sigue mostrando "Login" y no aparecen los botones hasta recargar.
 

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { User, Mail, Lock, Loader2 } from 'lucide-react'
@@ -16,8 +17,9 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription }
 import { registerSchema, type RegisterInput } from '@/lib/validations/auth'
 import { registerAction } from '@/actions/auth'
 
-export default function RegisterForm() {
+export default function RegisterForm({ needsSetupToken }: { needsSetupToken: boolean }) {
   const router = useRouter()
+  const { update } = useSession()
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -33,6 +35,7 @@ export default function RegisterForm() {
       email: '',
       password: '',
       confirmPassword: '',
+      setupToken: '',
     },
   })
 
@@ -45,6 +48,7 @@ export default function RegisterForm() {
       toast.error(result.error)
     } else if (result.success) {
       toast.success('¡Cuenta creada exitosamente!')
+      await update()
       router.push('/')
       router.refresh()
     }
@@ -140,6 +144,23 @@ export default function RegisterForm() {
               </div>
               {errors.confirmPassword && <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>}
             </div>
+
+            {needsSetupToken && (
+              <div className="space-y-2">
+                <Label htmlFor="setupToken">Código de instalación</Label>
+                <Input
+                  id="setupToken"
+                  type="password"
+                  autoComplete="off"
+                  disabled={isLoading}
+                  aria-describedby="setupToken-help"
+                  {...register('setupToken')}
+                />
+                <p id="setupToken-help" className="text-xs text-muted-foreground">
+                  Es el valor de SETUP_TOKEN configurado en el servidor.
+                </p>
+              </div>
+            )}
           </CardContent>
 
           <CardFooter className="flex flex-col space-y-4">

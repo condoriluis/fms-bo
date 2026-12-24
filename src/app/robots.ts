@@ -1,14 +1,6 @@
 import { MetadataRoute } from 'next';
 
+// Aplicación privada: no debe aparecer en buscadores
 export default function robots(): MetadataRoute.Robots {
-  return {
-    rules: [
-      {
-        userAgent: '*',
-        allow: '/',
-        disallow: [],
-      },
-    ],
-    sitemap: `${process.env.NEXT_PUBLIC_SITE_URL}/sitemap.xml`,
-  };
+  return { rules: { userAgent: '*', disallow: '/' } };
 }

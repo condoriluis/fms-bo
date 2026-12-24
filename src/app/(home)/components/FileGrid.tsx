@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Copy, Trash } from 'lucide-react';
-import { Button, Input, Badge, Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui';
+import { Button, Badge, Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui';
 import { getFileIcon, isImageFile } from '../utils/fileIcons';
+import { EditableName } from './EditableName';
+import { RemoveFromQueue, UploadStatus } from './UploadStatus';
 import { FilePreviewDialog } from './FilePreviewDialog';
 import { formatDate } from '@/lib/format';
 import type { UploadFile } from '@/lib/constants/typeFile';
@@ -9,10 +11,8 @@ import type { UploadFile } from '@/lib/constants/typeFile';
 interface FileGridProps {
     displayedFiles: UploadFile[];
     canEdit: boolean;
-    setFiles: React.Dispatch<React.SetStateAction<UploadFile[]>>;
-    handleUpdateFileName: (file: UploadFile, newName: string) => void;
-    uploading: boolean;
-    setSelectedFiles: React.Dispatch<React.SetStateAction<UploadFile[]>>;
+    onRename: (file: UploadFile, name: string) => Promise<boolean>;
+    onRemoveQueued: (file: UploadFile) => void;
     handleCopy: (link: string) => void;
     handleDelete: (file: UploadFile) => void;
 }
@@ -20,10 +20,8 @@ interface FileGridProps {
 export function FileGrid({
     displayedFiles,
     canEdit,
-    setFiles,
-    handleUpdateFileName,
-    uploading,
-    setSelectedFiles,
+    onRename,
+    onRemoveQueued,
     handleCopy,
     handleDelete
 }: FileGridProps) {
@@ -38,7 +36,7 @@ export function FileGrid({
                 </div>
             ) : (
                 displayedFiles.map(file => (
-                    <div key={file.id_file || file.id_temp} className="group relative bg-card text-card-foreground rounded-lg border shadow-sm hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden">
+                    <div key={file.id_temp ?? file.id_file} className="group relative bg-card text-card-foreground rounded-lg border shadow-sm hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden">
                         <button
                             type="button"
                             onClick={() => file.url_file && setPreviewFile(file)}
@@ -107,21 +105,11 @@ export function FileGrid({
 
                         <div className="p-3 flex flex-col gap-2 flex-1">
                             <div className="flex gap-1">
-                                <Input
-                                    value={file.name_file}
-                                    readOnly={!canEdit || (file.selected && !file.url_file)}
-                                    onChange={(e) => {
-                                        if (!canEdit) return;
-                                        const newName = e.target.value;
-                                        setFiles((prev) =>
-                                            prev.map((f) => (f.id_file === file.id_file ? { ...f, name_file: newName } : f))
-                                        );
-                                    }}
-                                    onBlur={(e) => {
-                                        const newName = e.target.value.trim();
-                                        handleUpdateFileName(file, newName);
-                                    }}
-                                    className="h-7 text-sm px-2 font-medium border-transparent hover:border-input focus:border-input transition-colors bg-transparent"
+                                <EditableName
+                                    name={file.name_file}
+                                    canEdit={canEdit && file.status !== 'uploading'}
+                                    onSave={(name) => onRename(file, name)}
+                                    className="font-medium"
                                 />
                             </div>
 
@@ -130,22 +118,13 @@ export function FileGrid({
                                 <span>{formatDate(file.date_updated_file)}</span>
                             </div>
 
+                            {file.id_temp && <UploadStatus file={file} />}
+
                             <div className="mt-auto pt-2 flex items-center justify-between border-t px-1">
                                 <Badge variant="outline" className="text-[10px] h-5">{file.name_folder_file}</Badge>
 
-                                {file.selected && file.__originalFile ? (
-                                    uploading ? (
-                                        <div className="flex items-center justify-center">
-                                            <svg className="w-4 h-4 animate-spin text-blue-600" viewBox="0 0 24 24">
-                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4l-3 3 3 3h-4z"></path>
-                                            </svg>
-                                        </div>
-                                    ) : (
-                                        <Button variant="ghost" size="sm" className="h-6 text-xs text-destructive hover:text-destructive p-0 cursor-pointer" onClick={() => setSelectedFiles(prev => prev.filter(f => f.__originalFile !== file.__originalFile))}>
-                                            X Clear
-                                        </Button>
-                                    )
+                                {file.id_temp ? (
+                                    <RemoveFromQueue file={file} onRemove={onRemoveQueued} />
                                 ) : canEdit ? (
                                     <Dialog>
                                         <DialogTrigger asChild>

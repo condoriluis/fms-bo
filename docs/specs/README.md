@@ -1,8 +1,8 @@
 # Specs de mejora — FMS-BO
 
 Auditoría y plan de trabajo del repositorio en el commit `d005f16` (24-12-2026).
-**Estado:** Fase 1 implementada. El resto son especificaciones pendientes.
-El diagnóstico describe la app **antes** de la Fase 1.
+**Estado:** Fases 1 y 2 implementadas, salvo `ALM-04` y parte de `ALM-05`. Las tareas hechas llevan ✅.
+El diagnóstico y los apartados "Problema" describen la app **antes** de los cambios.
 
 | # | Documento | Contenido |
 |---|---|---|
@@ -40,9 +40,18 @@ Notas de la implementación:
 - Se adelantó lo mínimo de `ALM-07` (ofrecer solo proveedores configurados) y de `SEG-05` (el servidor consulta rol y estado en cada operación). En ambas queda el resto.
 - El borrado en S3 y Cloudinary se probó con servidores simulados. Falta confirmarlo con cuentas reales, y también Mailchimp y Vimeo.
 
-### Fase 2 — Estabilidad (P1)
+### Fase 2 — Estabilidad (P1) · ✅ implementada, con dos pendientes
 `CAL-01` (migraciones) va primero: lo necesitan las tareas que cambian la base de datos.
 Después: resto de `SEG`, `ALM-03` a `ALM-08`, `BUG-02` a `BUG-06`, `CAL-02` y `CAL-03`.
+
+Notas de la implementación:
+- **El código funciona con la base de datos sin migrar.** La migración `1_login_attempts` activa el límite de intentos de login; hasta aplicarla, el login funciona sin ese límite. Los pasos están en el [README](../../README.md#base-de-datos).
+- **Pendiente `ALM-04`** (registrar antes de subir y limpieza diaria): exige columnas nuevas, así que va después de migrar producción. Mitigado: si falla el registro, reintentar ya no sube el archivo otra vez. Cerrar la pestaña a mitad todavía puede dejar un huérfano.
+- **Pendiente de `ALM-05`**: `size_file` sigue siendo `Int`. Por eso el máximo es 2 GB y se avisa **antes** de subir.
+- Emails: no se modifican las cuentas existentes. El login ignora mayúsculas y prefiere la coincidencia exacta.
+- `X-Frame-Options` es `SAMEORIGIN`, no `DENY`, por las vistas previas en iframe. La CSP sigue en modo informe.
+- Tests con `node:test` y Playwright, sin Vitest. Falta accesibilidad con axe (Fase 3) y Dependabot.
+- Para que el CI impida fusionar hay que proteger la rama `main` en GitHub.
 
 ### Fase 3 — Experiencia (P1/P2)
 `UX-01` a `UX-12`, `A11Y-01` a `A11Y-08` y `PERF-01` a `PERF-06`.
@@ -55,8 +64,8 @@ Empieza por `UX-01` (unificar componentes): evita corregir lo mismo tres veces.
 
 | # | Pregunta | Recomendación | Afecta a |
 |---|---|---|---|
-| D1 | ¿El listado debe ser público? Hoy cualquiera sin cuenta ve todos los archivos y enlaces. El código lo comenta como intencional ("público"). | Privado por defecto; compartir archivo a archivo con `FEAT-06` | SEG-04 |
-| D2 | ¿Dónde se despliega? Los comentarios del código apuntan a Vercel. | En Vercel, retirar "Server" | ALM-01 |
+| D1 | ✅ Resuelta: listado privado. Los enlaces directos a archivos siguen abiertos. | Privado por defecto; compartir archivo a archivo con `FEAT-06` | SEG-04 |
+| D2 | ✅ Resuelta: Vercel. | En Vercel, retirar "Server" | ALM-01 |
 | D3 | ¿Qué puede hacer el rol `USER`? | Solo ver, copiar y descargar | SEG-02, FEAT-02 |
 | D4 | ¿Idioma de la interfaz? Hoy mezcla español e inglés. | Español | UX-02 |
 
