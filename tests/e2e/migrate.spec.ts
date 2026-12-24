@@ -43,12 +43,17 @@ test('base con datos y tablas ajenas: aplica lo que falta y no toca nada más', 
     INSERT INTO users (name, email, password, "updatedAt") VALUES ('Ana', 'ana@test.invalid', 'x', now());
     INSERT INTO files (name_file, name_folder_file, extension_file, type_file, size_file, url_file)
       VALUES ('Foto', 'AWS S3', 'png', 'image/png', 5, 'https://x/y.png')`);
-  const before = [await db.$queryRaw`SELECT * FROM users`, await db.$queryRaw`SELECT * FROM files`];
+  const read = async () => [
+    await db.$queryRaw`SELECT to_jsonb(u) AS row FROM users u`,
+    await db.$queryRaw`SELECT to_jsonb(f) - 'deleted_at' - 'folder_id' AS row FROM files f`,
+  ];
+  const before = await read();
 
   const first = migrate();
   expect(first.ok, first.output).toBe(true);
-  expect([await db.$queryRaw`SELECT * FROM users`, await db.$queryRaw`SELECT * FROM files`]).toEqual(before);
-  expect(await tables()).toEqual(expect.arrayContaining(['login_attempts', 'otra_app']));
+  expect(await read()).toEqual(before);
+  expect(await db.file.findMany({ select: { deleted_at: true, folder_id: true } })).toEqual([{ deleted_at: null, folder_id: null }]);
+  expect(await tables()).toEqual(expect.arrayContaining(['login_attempts', 'folders', 'otra_app']));
 
   const second = migrate();
   expect(second.ok, second.output).toBe(true);
@@ -60,21 +65,21 @@ test('base vacía: crea todas las tablas', async () => {
   expect(await tables()).toEqual(expect.arrayContaining(['users', 'files', 'login_attempts']));
 });
 
-test('estructura inesperada: avisa y no cambia nada', async () => {
+test('estructura inesperada: cancela y no cambia nada', async () => {
   await run(oldSchema);
   await run('ALTER TABLE files DROP COLUMN size_file');
   const before = await tables();
   const res = migrate();
-  expect(res.ok, res.output).toBe(true);
+  expect(res.ok).toBe(false);
   expect(res.output).toContain('NO APLICADAS');
   expect(res.output).toContain('size_file');
   expect(await tables()).toEqual(before);
 });
 
-test('sin conexión avisa y continúa; fuera de producción no hace nada', async () => {
+test('sin conexión cancela el despliegue; fuera de producción no hace nada', async () => {
   const down = 'postgresql://postgres:secreta@127.0.0.1:1/x';
   const res = migrate({ DATABASE_URL: down, DIRECT_URL: down });
-  expect(res.ok).toBe(true);
+  expect(res.ok).toBe(false);
   expect(res.output).toContain('NO APLICADAS');
   expect(res.output).not.toContain('secreta');
   expect(migrate({ DATABASE_URL: down, DIRECT_URL: down, VERCEL_ENV: 'preview' })).toEqual({ ok: true, output: '' });
