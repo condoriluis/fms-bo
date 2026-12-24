@@ -10,7 +10,7 @@
   --secondary: oklch(0.97 0 0); /* neutral-100 */
   --secondary-foreground: oklch(0.205 0 0); /* neutral-900 */
   --muted: oklch(0.97 0 0); /* neutral-100 */
-  --muted-foreground: oklch(0.556 0 0); /* neutral-500 */
+  --muted-foreground: oklch(0.5 0 0); /* contraste AA también sobre --muted */
   --accent: oklch(0.97 0 0); /* neutral-100 */
   --accent-foreground: oklch(0.205 0 0); /* neutral-900 */
   --destructive: oklch(0.577 0.245 27.325); /* red-600 */

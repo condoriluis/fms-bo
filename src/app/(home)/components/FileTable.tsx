@@ -1,192 +1,110 @@
-import { useState } from 'react';
-import { Copy, Trash } from 'lucide-react';
-import { Button, Badge, Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui';
-import { getFileIcon, isImageFile } from '../utils/fileIcons';
-import { EditableName } from './EditableName';
-import { RemoveFromQueue, UploadStatus } from './UploadStatus';
-import { FilePreviewDialog } from './FilePreviewDialog';
-import { formatDateTime } from '@/lib/format';
-import type { UploadFile } from '@/lib/constants/typeFile';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { fileDate, fullName, type FileItem } from '@/lib/files/types';
+import type { SortKey } from '@/lib/files/query';
+import { formatBytes, formatDate, formatDateTime } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { FileActions, type FileHandlers } from './FileActions';
+import { FileThumbnail, isProcessing } from './FileThumbnail';
+import { FolderTag } from './FolderTag';
 
-interface FileTableProps {
-    displayedFiles: UploadFile[];
-    canEdit: boolean;
-    onRename: (file: UploadFile, name: string) => Promise<boolean>;
-    onRemoveQueued: (file: UploadFile) => void;
-    handleCopy: (link: string) => void;
-    handleDelete: (file: UploadFile) => void;
+interface FileTableProps extends FileHandlers {
+  items: FileItem[];
+  sort: SortKey;
+  onSort: (sort: SortKey) => void;
 }
 
-export function FileTable({
-    displayedFiles,
-    canEdit,
-    onRename,
-    onRemoveQueued,
-    handleCopy,
-    handleDelete
-}: FileTableProps) {
-    const [previewFile, setPreviewFile] = useState<UploadFile | null>(null);
+interface SortHeaderProps {
+  label: string;
+  asc: SortKey;
+  desc: SortKey;
+  /** Orden que se aplica en el primer clic. */
+  first: SortKey;
+  sort: SortKey;
+  onSort: (sort: SortKey) => void;
+  className?: string;
+}
 
-    return (
-        <div className="hidden md:block overflow-x-auto rounded-lg border-1 bg-white dark:bg-neutral-900">
-            <table className="min-w-full table-auto border-collapse">
-                <thead className="border-b">
-                    <tr>
-                        <th className="px-4 py-2 text-left text-muted-foreground text-sm w-10">#</th>
-                        <th className="px-4 py-2 text-left">Preview</th>
-                        <th className="px-4 py-2 text-left">Name</th>
-                        <th className="px-4 py-2 text-left">Size</th>
-                        <th className="px-4 py-2 text-left">Folder</th>
-                        <th className="px-4 py-2 text-left">Link</th>
-                        <th className="px-4 py-2 text-left">Modified</th>
-                        <th className="px-4 py-2 text-left">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {displayedFiles.length === 0 ? (
-                        <tr>
-                            <td colSpan={8} className="text-center py-6 text-gray-500 italic">
-                                No hay archivos disponibles en este momento.
-                            </td>
-                        </tr>
-                    ) : (
-                        displayedFiles.map((file, index) => (
-                            <tr key={file.id_temp ?? file.id_file}>
-                                <td className="px-4 py-2 text-sm font-mono text-muted-foreground text-center w-10">
-                                    {index + 1}
-                                </td>
-                                <td className="px-4 py-2">
-                                    <div className="flex items-center gap-3">
-                                        <button
-                                            type="button"
-                                            onClick={() => file.url_file && setPreviewFile(file)}
-                                            className="group flex-shrink-0 flex items-center justify-center w-24 h-24 rounded-lg border border-gray-200 dark:border-neutral-700 shadow-sm bg-muted overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all"
-                                        >
-                                            {isImageFile(file.extension_file) ? (
-                                                <img
-                                                    src={file.preview}
-                                                    alt={file.name_file}
-                                                    className="w-full h-full object-cover rounded-lg transition-transform duration-300 group-hover:scale-110"
-                                                />
-                                            ) : file.thumbnail_vimeo_file ? (
-                                                <img
-                                                    src={file.thumbnail_vimeo_file}
-                                                    alt={file.name_file}
-                                                    className="w-full h-full object-cover rounded-lg transition-transform duration-300 group-hover:scale-110"
-                                                />
-                                            ) : (
-                                                <div className="transition-transform duration-300 group-hover:scale-110">
-                                                    {getFileIcon(file.extension_file, 'md')}
-                                                </div>
-                                            )}
-                                        </button>
-                                    </div>
-                                </td>
-                                <td className="px-4 py-2">
-                                    <div className="flex flex-1 gap-1 min-w-0">
-                                        <EditableName
-                                    name={file.name_file}
-                                    canEdit={canEdit && file.status !== 'uploading'}
-                                    onSave={(name) => onRename(file, name)}
-                                    className="font-medium"
-                                />
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            className="flex-shrink-0 px-2 py-1 text-gray-400 text-sm md:text-base"
-                                        >
-                                            {file.extension_file}
-                                        </Button>
-                                    </div>
-                                </td>
+function SortHeader({ label, asc, desc, first, sort, onSort, className }: SortHeaderProps) {
+  const active = sort === asc ? 'ascending' : sort === desc ? 'descending' : 'none';
+  const Icon = active === 'ascending' ? ArrowUp : ArrowDown;
+  return (
+    <th scope="col" aria-sort={active} className={cn('px-3 font-medium', className)}>
+      <button
+        type="button"
+        onClick={() => onSort(active === 'none' ? first : sort === asc ? desc : asc)}
+        className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        {label}
+        <Icon aria-hidden className={cn('size-3.5', active === 'none' && 'invisible')} />
+      </button>
+    </th>
+  );
+}
 
-                                <td className="px-4 py-2">{file.size_file_display}</td>
-                                <td className="px-4 py-2"><Badge>{file.name_folder_file}</Badge></td>
-
-                                <td className="px-4 py-2">
-                                    {file.id_temp ? (
-                                        <UploadStatus file={file} />
-                                    ) : file.url_file ? (
-                                        <a
-                                            href={file.url_file}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="text-blue-600 hover:underline truncate max-w-[200px] block"
-                                            title={file.url_file}
-                                        >
-                                            {file.url_file.length > 30 ? file.url_file.slice(0, 30) + "..." : file.url_file}
-                                        </a>
-                                    ) : null}
-                                </td>
-
-                                <td className="px-4 py-2">
-                                    {formatDateTime(file.date_updated_file)}
-                                </td>
-
-                                <td className="px-2 py-4 flex">
-
-                                    {file.id_temp ? (
-                                        <div className="mt-4"><RemoveFromQueue file={file} onRemove={onRemoveQueued} /></div>
-                                    ) : (
-                                        <>
-                                            <Button
-                                                size="icon"
-                                                variant="secondary"
-                                                onClick={() => handleCopy(file.url_file)}
-                                                className="mr-2 mt-4 h-8 w-8 rounded-full cursor-pointer"
-                                            >
-                                                <Copy className="w-4 h-4" />
-                                            </Button>
-
-                                            {canEdit && (
-                                                <Dialog>
-                                                    <DialogTrigger asChild>
-                                                        <Button
-                                                            size="icon"
-                                                            variant="secondary"
-                                                            className="mt-4 h-8 w-8 rounded-full cursor-pointer"
-                                                        >
-                                                            <Trash className="w-4 h-4 text-destructive" />
-                                                        </Button>
-                                                    </DialogTrigger>
-
-                                                    <DialogContent>
-                                                        <DialogHeader>
-                                                            <DialogTitle>¿Eliminar archivo?</DialogTitle>
-                                                            <DialogDescription>
-                                                                Esta acción eliminará el archivo de {file.name_folder_file} y no se podrá recuperar.
-                                                            </DialogDescription>
-                                                        </DialogHeader>
-                                                        <DialogFooter>
-                                                            <DialogClose asChild>
-                                                                <Button variant="outline">Cancelar</Button>
-                                                            </DialogClose>
-                                                            <Button
-                                                                variant="destructive"
-                                                                onClick={() => handleDelete(file)}
-                                                            >
-                                                                Eliminar
-                                                            </Button>
-                                                        </DialogFooter>
-                                                    </DialogContent>
-                                                </Dialog>
-                                            )}
-                                        </>
-                                    )}
-                                </td>
-
-                            </tr>
-                        ))
-                    )}
-                </tbody>
-
-            </table>
-
-            <FilePreviewDialog
-                file={previewFile}
-                open={!!previewFile}
-                onOpenChange={(open) => { if (!open) setPreviewFile(null); }}
+/** En móvil la tabla se reduce a una columna de dos líneas; no hay una vista aparte. */
+export function FileTable({ items, sort, onSort, ...handlers }: FileTableProps) {
+  return (
+    <div className="rounded-lg border bg-card">
+      <table className="w-full text-sm md:table-fixed">
+        <caption className="sr-only">Lista de archivos</caption>
+        <thead className="text-left text-muted-foreground max-md:sr-only">
+          <tr className="border-b">
+            <SortHeader label="Nombre" asc="nombre" desc="nombre-desc" first="nombre" sort={sort} onSort={onSort} />
+            <th scope="col" className="w-36 px-3 font-medium max-md:w-0">Origen</th>
+            <SortHeader
+              label="Tamaño" asc="livianos" desc="pesados" first="pesados" sort={sort} onSort={onSort}
+              className="hidden w-28 lg:table-cell"
             />
-        </div>
-    );
+            <SortHeader
+              label="Modificado" asc="antiguos" desc="recientes" first="recientes" sort={sort} onSort={onSort}
+              className="w-36 max-md:w-0"
+            />
+            <th scope="col" className="w-24"><span className="sr-only">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((file) => (
+            <tr key={file.id_file} className="border-b last:border-0 hover:bg-muted/40">
+              <td className="px-3 py-2 max-md:w-full max-md:max-w-0">
+                <button
+                  type="button"
+                  data-file-id={file.id_file}
+                  onClick={() => handlers.onPreview(file)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'F2' && handlers.canEdit) handlers.onRename(file);
+                  }}
+                  title={fullName(file)}
+                  className="flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                  <FileThumbnail file={file} size={80} className="size-10 shrink-0 rounded-md" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex min-w-0">
+                      <span className="truncate font-medium">{file.name_file}</span>
+                      <span className="shrink-0 text-muted-foreground">
+                        {file.extension_file && `.${file.extension_file.replace(/^\./, '')}`}
+                      </span>
+                    </span>
+                    {isProcessing(file) && <span className="text-xs text-muted-foreground">Vimeo lo está procesando</span>}
+                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground md:hidden">
+                      <FolderTag folder={file.name_folder_file} />
+                      <span aria-hidden>·</span>
+                      <span className="truncate">
+                        {formatBytes(file.size_file)} · {formatDate(fileDate(file))}
+                      </span>
+                    </span>
+                  </span>
+                </button>
+              </td>
+              <td className="hidden px-3 md:table-cell"><FolderTag folder={file.name_folder_file} /></td>
+              <td className="hidden px-3 tabular-nums lg:table-cell">{formatBytes(file.size_file)}</td>
+              <td className="hidden px-3 tabular-nums md:table-cell" title={formatDateTime(fileDate(file))}>
+                {formatDate(fileDate(file))}
+              </td>
+              <td className="w-24 pr-2"><FileActions file={file} {...handlers} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }

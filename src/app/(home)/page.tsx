@@ -1,42 +1,50 @@
-import { redirect } from "next/navigation"
-import { FilesClient } from "./FilesClient"
-import { getFiles, type FileRecord } from "@/lib/file-service"
-import { getCurrentUser, type CurrentUser } from "@/lib/auth-guard"
-import { getAvailableProviders } from "@/lib/storage/providers"
-import { DbUnavailable } from "@/components/ui/db-unavailable"
-import { DbErrorToast } from "@/components/ui/db-error-toast"
+import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
+import { after } from 'next/server';
+import { DbUnavailable } from '@/components/db-unavailable';
+import { getCurrentUser } from '@/lib/auth-guard';
+import { listFiles } from '@/lib/files/list';
+import { parseFilesQuery, toSearchParams } from '@/lib/files/query';
+import { hydrateVimeoThumbnails } from '@/lib/files/vimeo-thumbnails';
+import { getAvailableProviders } from '@/lib/storage/providers';
+import { FilesClient } from './FilesClient';
 
-export const dynamic = 'force-dynamic'
+export const dynamic = 'force-dynamic';
 
-export default async function HomePage() {
-  let initialFiles: FileRecord[] = []
-  let user: CurrentUser | null = null
-  let dbError = false
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
+async function load(searchParams: SearchParams) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(await searchParams)) {
+    if (typeof value === 'string') params.set(key, value);
+  }
+  const query = parseFilesQuery(params);
   try {
-    user = await getCurrentUser()
-    if (user) initialFiles = await getFiles()
+    const user = await getCurrentUser();
+    const page = user ? await listFiles(query) : null;
+    return { ok: true, user, page, search: toSearchParams(query).toString() } as const;
   } catch (error) {
-    console.error("Error loading files:", error)
-    dbError = true
+    console.error('[archivos]', error);
+    return { ok: false } as const;
   }
+}
 
-  if (dbError) {
-    return (
-      <div className="container mx-auto py-6">
-        <DbErrorToast />
-        <DbUnavailable />
-      </div>
-    )
-  }
+export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
+  const result = await load(searchParams);
+  if (!result.ok) return <DbUnavailable />;
 
-  if (!user) redirect("/login")
+  const { user, page, search } = result;
+  if (!user || !page) redirect('/login');
+  after(() => hydrateVimeoThumbnails(page.items));
 
   return (
-    <FilesClient
-      initialFiles={initialFiles}
-      providers={getAvailableProviders()}
-      isAdmin={user.role === "ADMIN"}
-    />
-  )
+    <Suspense>
+      <FilesClient
+        initialPage={page}
+        initialSearch={search}
+        providers={getAvailableProviders()}
+        isAdmin={user.role === 'ADMIN'}
+      />
+    </Suspense>
+  );
 }

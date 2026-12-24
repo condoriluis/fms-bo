@@ -1,21 +1,19 @@
-import { Header, Footer } from '@/components/layout';
-import { ThemeSwitch } from "@/components/ui/theme-switch";
+import { Footer, Header } from '@/components/layout';
+import { auth } from '@/lib/auth';
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function HomeLayout({ children }: { children: React.ReactNode }) {
+  const session = await auth();
   return (
-    <div className="flex flex-col min-h-screen">
-      <Header />
-      <main className="flex-1">
-        {children}
-      </main>
+    <div className="flex min-h-dvh flex-col">
+      <a
+        href="#contenido"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
+      >
+        Saltar al contenido
+      </a>
+      <Header user={session?.user ? { name: session.user.name ?? '', role: session.user.role } : null} />
+      <main id="contenido" tabIndex={-1} className="flex-1 outline-none">{children}</main>
       <Footer />
-      <div className="fixed bottom-4 left-4 z-50">
-        <ThemeSwitch />
-      </div>
     </div>
   );
 }

@@ -1,66 +1,76 @@
-"use client"
+'use client';
 
-import Link from "next/link"
-import { useSession, signOut } from "next-auth/react"
-import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { LogOut, User, Home } from "lucide-react"
-import { toast } from "sonner"
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { signOut } from 'next-auth/react';
+import { useTheme } from 'next-themes';
+import { ChevronDown, FolderOpen, LogOut, Monitor, Moon, Sun } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui';
 
-export const Header: React.FC = () => {
-  const router = useRouter()
-  const { data: session } = useSession()
-  const user = session?.user
+const THEMES = [
+  { value: 'system', label: 'Tema del sistema', icon: Monitor },
+  { value: 'light', label: 'Tema claro', icon: Sun },
+  { value: 'dark', label: 'Tema oscuro', icon: Moon },
+];
 
-  const handleLogout = async () => {
-    await signOut({ redirect: false })
-    toast.success("Sesión cerrada correctamente")
-    router.refresh()
-  }
+export function Header({ user }: { user: { name: string; role?: string } | null }) {
+  const router = useRouter();
+  const { theme, setTheme } = useTheme();
+  // El tema guardado solo se conoce en el navegador
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  const logout = async () => {
+    await signOut({ redirect: false });
+    toast.success('Sesión cerrada');
+    router.refresh();
+  };
 
   return (
-    <header className="w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer">
-            <div className="w-14 h-8 md:w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-              <Home className="h-5 w-5 text-primary" />
-            </div>
-            <div className="text-lg font-bold tracking-tight hidden md:block">File Manager System</div>
-          </Link>
+    <header className="sticky top-0 z-40 border-b bg-background">
+      <div className="container flex h-14 items-center justify-between gap-4">
+        <Link href="/" className="flex items-center gap-2 rounded-md font-semibold">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
+            <FolderOpen aria-hidden className="size-5" />
+          </span>
+          <span className="max-md:hidden">File Manager System</span>
+          <span className="md:hidden">FMS</span>
+        </Link>
 
-          <div className="flex items-center gap-4">
-            {user ? (
-              <div className="flex items-center gap-4">
-                <div className="flex flex-col md:items-end">
-                  <span className="text-sm font-medium">{user.name}</span>
-                  <span className="text-xs text-muted-foreground">{user.role === 'ADMIN' ? 'Administrador' : 'Usuario'}</span>
-                </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="dark:text-destructive text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
-                  onClick={handleLogout}
-                >
-                  <LogOut className="w-4 h-4 mr-2" />
-                  Salir
-                </Button>
-              </div>
-            ) : (
-              <Link href="/login">
-                <Button
-                  size="sm"
-                  variant="default"
-                  className="shadow-md hover:shadow-lg transition-all cursor-pointer"
-                >
-                  <User className="w-4 h-4 mr-2" />
-                  Login
-                </Button>
-              </Link>
-            )}
-          </div>
-        </div>
+        {user && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="min-w-0 max-md:h-11" aria-label={`Menú de ${user.name}`}>
+                <span className="max-w-40 truncate">{user.name}</span>
+                <ChevronDown className="opacity-60" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-56">
+              <DropdownMenuLabel>{user.role === 'ADMIN' ? 'Administrador' : 'Usuario'}</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuRadioGroup value={mounted ? theme : undefined} onValueChange={setTheme}>
+                {THEMES.map(({ value, label, icon: Icon }) => (
+                  <DropdownMenuRadioItem key={value} value={value}><Icon /> {label}</DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={logout}><LogOut /> Salir</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </header>
-  )
+  );
 }

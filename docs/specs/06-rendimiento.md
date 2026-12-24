@@ -1,6 +1,6 @@
 # 06 — Rendimiento
 
-## PERF-01 · Paginación, búsqueda y orden en el servidor — P1 · L
+## ✅ PERF-01 · Paginación, búsqueda y orden en el servidor — P1 · L
 
 **Problema.** Cada visita lee la tabla completa y la envía al navegador, que muestra 10. Con miles de archivos, crecen la consulta, el HTML y la memoria.
 
@@ -22,7 +22,7 @@ La búsqueda es "contiene", y un índice normal no la acelera. Con muchos datos,
 - [ ] Con 5 000 archivos, la portada envía solo la primera página.
 - [ ] Atrás y adelante recuperan los filtros.
 
-## PERF-02 · Sacar Vimeo de la carga de la página — P1 · M
+## ✅ PERF-02 · Sacar Vimeo de la carga de la página — P1 · M
 
 **Problema.** Si hay videos sin miniatura, **cada visita** consulta a Vimeo por todos ellos a la vez y espera hasta 5 s antes de pintar. Un video borrado en Vimeo se vuelve a consultar siempre. Y una petición `GET` escribe en la base de datos.
 
@@ -34,7 +34,7 @@ La búsqueda es "contiene", y un índice normal no la acelera. Con muchos datos,
 - [ ] Con Vimeo sin responder, la portada tarda lo mismo.
 - [ ] Un video inexistente deja de consultarse.
 
-## PERF-03 · Fuga de memoria en vistas previas — P1 · S
+## ✅ PERF-03 · Fuga de memoria en vistas previas — P1 · S
 
 **Problema (comprobado).** Se crean dos URL `blob:` por archivo pendiente **en cada render** y nunca se liberan: 13 con un archivo y cinco teclas. Además `crypto.randomUUID()` se llama en cada render, y no existe si la app se abre por HTTP fuera de localhost.
 
@@ -42,7 +42,7 @@ La búsqueda es "contiene", y un índice normal no la acelera. Con muchos datos,
 
 - [ ] Una sola llamada por archivo; escribir en el buscador no crea ninguna.
 
-## PERF-04 · Fuentes — P2 · S
+## ✅ PERF-04 · Fuentes — P2 · S
 
 **Problema (comprobado).** Se descargan 10 archivos de fuentes pero **Ubuntu no se aplica**: `--font-ubuntu` se define en `<body>` y Tailwind la usa en `<html>`, donde no existe. Se ve la del sistema. También hay una errata (`--font-ubunut-mono`), familias sin uso (Geist, Space Grotesk, Ubuntu Mono) y 1,2 MB de TTF sin usar en `public/fonts`.
 
@@ -55,7 +55,7 @@ La búsqueda es "contiene", y un índice normal no la acelera. Con muchos datos,
 - [ ] La fuente calculada de `<body>` es la elegida.
 - [ ] Solo se descargan las que se usan.
 
-## PERF-05 · Base de datos caída — P1 · S
+## ✅ PERF-05 · Base de datos caída — P1 · S
 
 **Problema (comprobado).** `withRetry` espera 2 s y 3 s ante **cualquier** error, incluidos los que nunca se arreglan solos. Portada y `/api/health` tardan 5 s; `/register` da 500; `/login` queda en "Cargando…".
 
@@ -80,7 +80,7 @@ La búsqueda es "contiene", y un índice normal no la acelera. Con muchos datos,
 
 - [ ] Una lista de 24 imágenes de 5 MB transfiere menos de 1 MB.
 
-## PERF-07 · Menos JavaScript — P3 · S
+## ✅ PERF-07 · Menos JavaScript — P3 · S
 
 - `motion` se usa solo para la animación del selector de tema: sustituir por CSS y quitarlo.
 - Cargar `FilePreviewDialog` con `next/dynamic`.

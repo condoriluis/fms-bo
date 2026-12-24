@@ -1,149 +1,164 @@
-"use client"
+'use client';
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui"
-import { getFileIcon, isImageFile } from "../utils/fileIcons"
-import { Download, ExternalLink } from "lucide-react"
-import { Button } from "@/components/ui"
-import { formatDate } from "@/lib/format"
-import type { UploadFile } from "@/lib/constants/typeFile"
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui';
+import { fileDate, fullName, type FileItem } from '@/lib/files/types';
+import { formatBytes, formatDateTime } from '@/lib/format';
+import { parseVimeoId } from '@/lib/vimeo';
+import { copyText } from '../utils';
+import { MimeIcon } from './FileThumbnail';
+import { FolderTag } from './FolderTag';
 
-interface FilePreviewDialogProps {
-  file: UploadFile | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
+function Fallback({ file, message }: { file: FileItem; message: string }) {
+  return (
+    <div className="flex flex-col items-center gap-4 p-10 text-center">
+      <MimeIcon mime={file.type_file} className="size-16" />
+      <p className="text-sm text-muted-foreground">{message}</p>
+      <Button variant="outline" asChild>
+        <a href={file.url_file} target="_blank" rel="noopener noreferrer">
+          <ExternalLink /> Abrir en otra pestaña
+        </a>
+      </Button>
+    </div>
+  );
 }
 
-export function FilePreviewDialog({ file, open, onOpenChange }: FilePreviewDialogProps) {
-  if (!file) return null
+function Preview({ file, onSize }: { file: FileItem; onSize: (size: string) => void }) {
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const { type_file: mime, url_file: url } = file;
+  const name = fullName(file);
+  const vimeoId = parseVimeoId(url);
+  const failed = () => setState('error');
 
-  const ext = (file.extension_file || "").toLowerCase().replace(".", "")
-  const isImage = isImageFile(file.extension_file)
-  const isPdf = ext === "pdf"
-    const isVideo = file.type_file?.startsWith("video/")
-    const isVimeo = /vimeo\.com\/(?:video\/)?(\d+)/.test(file.url_file ?? "")
-    const vimeoId = file.url_file?.match(/vimeo\.com\/(?:video\/)?(\d+)/)?.[1]
-  const isAudio = file.type_file?.startsWith("audio/")
-  const isText = ext === "txt"
+  if (state === 'error') return <Fallback file={file} message="No se pudo cargar la vista previa." />;
 
-  const renderPreview = () => {
-    if (isImage && file.preview) {
-      return (
-        <div className="flex items-center justify-center w-full h-full max-h-[70vh] p-2">
-          <img
-            src={file.preview}
-            alt={file.name_file}
-            className="max-w-full max-h-[70vh] object-contain rounded-md"
-          />
-        </div>
-      )
-    }
-
-    if (isPdf && file.url_file) {
-      return (
-        <iframe
-          src={file.url_file}
-          className="w-full h-[70vh] rounded-md border"
-          title={file.name_file}
-        />
-      )
-    }
-
-    if (isVimeo && vimeoId) {
-      return (
-        <div className="flex items-center justify-center w-full p-2">
-          <iframe
-            src={`https://player.vimeo.com/video/${vimeoId}`}
-            className="w-full aspect-video max-h-[70vh] rounded-md border"
-            allow="autoplay; fullscreen; picture-in-picture"
-            allowFullScreen
-            title={file.name_file}
-          />
-        </div>
-      )
-    }
-
-    if (isVideo && file.url_file) {
-      return (
-        <div className="flex items-center justify-center w-full p-2">
-          <video
-            src={file.url_file}
-            controls
-            className="max-w-full max-h-[70vh] rounded-md"
-          />
-        </div>
-      )
-    }
-
-    if (isAudio && file.url_file) {
-      return (
-        <div className="flex flex-col items-center justify-center gap-6 py-10">
-          <div className="w-24 h-24 flex items-center justify-center">
-            {getFileIcon(file.extension_file, "lg")}
-          </div>
-          <audio src={file.url_file} controls className="w-full max-w-md" />
-        </div>
-      )
-    }
-
-    if (isText && file.url_file) {
-      return (
-        <iframe
-          src={file.url_file}
-          className="w-full h-[70vh] rounded-md border bg-white"
-          title={file.name_file}
-        />
-      )
-    }
-
+  if (mime.startsWith('image/')) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-10">
-        <div className="w-24 h-24 flex items-center justify-center">
-          {getFileIcon(file.extension_file, "lg")}
-        </div>
-        <p className="text-sm text-muted-foreground text-center">
-          Vista previa no disponible para este tipo de archivo.
-        </p>
-      </div>
-    )
+      <>
+        {state === 'loading' && <Loader2 aria-label="Cargando" className="absolute size-6 animate-spin text-muted-foreground" />}
+        {/* eslint-disable-next-line @next/next/no-img-element -- se muestra la imagen original */}
+        <img
+          src={url}
+          alt={name}
+          onLoad={(e) => {
+            setState('ready');
+            onSize(`${e.currentTarget.naturalWidth} × ${e.currentTarget.naturalHeight} px`);
+          }}
+          onError={failed}
+          className="max-h-[60vh] max-w-full object-contain"
+        />
+      </>
+    );
   }
+  if (vimeoId) {
+    // Los videos no listados llevan un código en el enlace
+    const hash = /vimeo\.com\/\d+\/([0-9a-z]+)/i.exec(url)?.[1];
+    return (
+      <iframe
+        src={`https://player.vimeo.com/video/${vimeoId}${hash ? `?h=${hash}` : ''}`}
+        className="aspect-video max-h-[60vh] w-full"
+        allow="autoplay; fullscreen; picture-in-picture"
+        allowFullScreen
+        title={name}
+      />
+    );
+  }
+  if (mime.startsWith('video/')) {
+    return <video src={url} controls onError={failed} className="max-h-[60vh] max-w-full" />;
+  }
+  if (mime.startsWith('audio/')) {
+    return (
+      <div className="flex w-full flex-col items-center gap-6 p-10">
+        <MimeIcon mime={mime} className="size-16" />
+        <audio src={url} controls onError={failed} className="w-full max-w-md" />
+      </div>
+    );
+  }
+  if (mime === 'application/pdf' || mime === 'text/plain') {
+    return (
+      <div className="w-full">
+        {/* Muchos móviles no muestran PDF dentro de la página */}
+        <iframe src={url} title={name} className="h-[60vh] w-full bg-white max-md:hidden" />
+        <div className="md:hidden"><Fallback file={file} message="Ábrelo para verlo completo." /></div>
+      </div>
+    );
+  }
+  return <Fallback file={file} message="Este tipo de archivo no tiene vista previa." />;
+}
+
+interface FilePreviewDialogProps {
+  file: FileItem;
+  items: FileItem[];
+  canEdit: boolean;
+  onChange: (file: FileItem) => void;
+  onClose: () => void;
+  onRename: (file: FileItem) => void;
+  onDelete: (file: FileItem) => void;
+}
+
+export function FilePreviewDialog({ file, items, canEdit, onChange, onClose, onRename, onDelete }: FilePreviewDialogProps) {
+  const [size, setSize] = useState<{ id: number; text: string } | null>(null);
+  const index = items.findIndex((f) => f.id_file === file.id_file);
+  const go = (step: number) => {
+    const next = index < 0 ? undefined : items[index + step];
+    if (next) onChange(next);
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl lg:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col p-0">
-        <DialogHeader className="px-6 pt-6 pb-2">
-          <DialogTitle className="truncate text-base">{file.name_file}{file.extension_file}</DialogTitle>
-        </DialogHeader>
-
-        <div className="flex-1 overflow-auto px-6 pb-2">
-          {renderPreview()}
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        className="max-h-[95dvh] grid-cols-1 gap-3 overflow-y-auto p-4 sm:max-w-2xl lg:max-w-4xl"
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          if ((e.target as HTMLElement).closest('video, audio')) return;
+          if (e.key === 'ArrowLeft') go(-1);
+          if (e.key === 'ArrowRight') go(1);
+        }}
+      >
+        <DialogTitle className="truncate pr-10 text-base leading-snug">{fullName(file)}</DialogTitle>
+        <div className="relative flex min-h-48 items-center justify-center overflow-hidden rounded-md bg-muted">
+          <Preview key={file.id_file} file={file} onSize={(text) => setSize({ id: file.id_file, text })} />
         </div>
-
-        <div className="flex items-center justify-between px-6 py-3 border-t bg-muted/30">
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="font-mono">{file.size_file_display}</span>
-            <span>·</span>
-            <span>{formatDate(file.date_updated_file)}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            {file.url_file && (
+        <DialogDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <FolderTag folder={file.name_folder_file} />
+          <span>{formatBytes(file.size_file)}</span>
+          {size?.id === file.id_file && <span>{size.text}</span>}
+          <span>{formatDateTime(fileDate(file))}</span>
+        </DialogDescription>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="icon" aria-label="Archivo anterior" disabled={index <= 0} onClick={() => go(-1)}>
+            <ChevronLeft />
+          </Button>
+          <Button
+            variant="outline" size="icon" aria-label="Archivo siguiente"
+            disabled={index < 0 || index === items.length - 1} onClick={() => go(1)}
+          >
+            <ChevronRight />
+          </Button>
+          <div className="ml-auto flex flex-wrap justify-end gap-2">
+            {canEdit && (
               <>
-                <Button variant="outline" size="sm" asChild>
-                  <a href={file.url_file} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
-                    Abrir
-                  </a>
+                <Button variant="ghost" size="icon" aria-label="Renombrar" title="Renombrar" onClick={() => onRename(file)}>
+                  <Pencil />
                 </Button>
-                <Button variant="outline" size="sm" asChild>
-                  <a href={file.url_file} download={file.name_file + file.extension_file}>
-                    <Download className="w-3.5 h-3.5 mr-1.5" />
-                    Descargar
-                  </a>
+                <Button
+                  variant="ghost" size="icon" aria-label="Eliminar" title="Eliminar"
+                  className="text-destructive hover:text-destructive" onClick={() => onDelete(file)}
+                >
+                  <Trash2 />
                 </Button>
               </>
             )}
+            <Button variant="outline" asChild>
+              <a href={file.url_file} target="_blank" rel="noopener noreferrer" download={fullName(file)}>
+                <Download /> Descargar
+              </a>
+            </Button>
+            <Button onClick={() => copyText(file.url_file)}><Copy /> Copiar enlace</Button>
           </div>
         </div>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

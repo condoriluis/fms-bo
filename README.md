@@ -12,7 +12,7 @@ Plataforma web para la gestión y almacenamiento de archivos con múltiples prov
 | Tailwind CSS v4 + shadcn/ui | Estilos y componentes |
 | AWS S3 / Cloudinary / Mailchimp | Almacenamiento de archivos |
 | react-hook-form + zod | Formularios y validación |
-| sonner + motion | Notificaciones y animaciones |
+| sonner | Notificaciones |
 | next-themes | Tema claro / oscuro |
 
 ## Instalación

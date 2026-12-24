@@ -87,7 +87,7 @@ Reiniciar `visibleCount` al cambiar búsqueda, filtro u orden. Texto: "Mostrando
 **Criterios de aceptación**
 - [ ] Tras registrarse se ven el nombre y los botones sin recargar.
 
-## BUG-07 · Tamaños pequeños como "0.00 MB" — P2 · S
+## ✅ BUG-07 · Tamaños pequeños como "0.00 MB" — P2 · S
 
 **Problema.** Siempre se usa MB: un TXT de 2 KB aparece como `0.00 MB`.
 
