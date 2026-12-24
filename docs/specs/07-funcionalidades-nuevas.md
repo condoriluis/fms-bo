@@ -45,7 +45,9 @@ Hoy solo puede existir un administrador y no hay forma de crear más cuentas, au
 - [ ] No se puede desactivar ni degradar al último administrador, ni con dos peticiones a la vez.
 - [ ] Desactivar corta el acceso en la siguiente petición.
 
-## FEAT-03 · Papelera
+## ✅ FEAT-03 · Papelera
+
+> Implementada en `/papelera`. La limpieza a los 30 días no usa una tarea programada: se ejecuta cuando un admin abre la papelera o elimina algo, hasta 5 archivos cada vez.
 
 - Columna `deleted_at DateTime?` con índice. Borrar la rellena; el listado la excluye.
 - `/admin/papelera`: restaurar o eliminar definitivamente.
@@ -68,7 +70,9 @@ La tabla `password_reset_tokens` existe pero nadie la usa: hoy, perder la contra
 
 - [ ] Un enlace usado o caducado se rechaza con un mensaje claro.
 
-## FEAT-05 · Carpetas y etiquetas
+## ✅ FEAT-05 · Carpetas y etiquetas
+
+> Carpetas implementadas; **faltan las etiquetas**. En vez de panel lateral, las carpetas aparecen sobre la lista, y se mueve desde el menú de cada archivo en vez de arrastrando. Buscar en la raíz busca en todo; dentro de una carpeta, en ella y sus subcarpetas.
 
 Ahora "Folder" significa proveedor. Separar los conceptos: **origen** (dónde está) y **carpeta** (cómo se organiza).
 

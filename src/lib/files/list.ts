@@ -3,7 +3,7 @@ import { Prisma, type File as FileModel } from '@prisma/client';
 import { z } from 'zod';
 import { db, withRetry } from '@/lib/db';
 import { FORMATS } from '@/lib/storage/formats';
-import type { FilesQuery, SortKey } from './query';
+import { hasFilters, type FilesQuery, type SortKey } from './query';
 
 export const PAGE_SIZE = 24;
 export const MAX_PAGE_SIZE = 100;
@@ -54,7 +54,18 @@ export interface FilesPage {
  */
 export async function listFiles(query: FilesQuery, cursor?: string | null, limit = PAGE_SIZE): Promise<FilesPage> {
   const { by, type, key, desc } = SORT_SQL[query.sort];
-  const filters: Prisma.Sql[] = [Prisma.sql`TRUE`];
+  const filters: Prisma.Sql[] = [Prisma.sql`deleted_at IS NULL`];
+
+  if (!hasFilters(query)) {
+    filters.push(query.folderId ? Prisma.sql`folder_id = ${query.folderId}` : Prisma.sql`folder_id IS NULL`);
+  } else if (query.folderId) {
+    // Buscar dentro de una carpeta incluye sus subcarpetas; en la raíz, todo
+    filters.push(Prisma.sql`folder_id IN (
+      WITH RECURSIVE tree AS (
+        SELECT id FROM folders WHERE id = ${query.folderId}
+        UNION SELECT f.id FROM folders f JOIN tree ON f.parent_id = tree.id
+      ) SELECT id FROM tree)`);
+  }
 
   if (query.q) {
     const pattern = `%${query.q.replace(/[\\%_]/g, '\\$&')}%`;

@@ -45,8 +45,8 @@ Notas de la implementación:
 Después: resto de `SEG`, `ALM-03` a `ALM-08`, `BUG-02` a `BUG-06`, `CAL-02` y `CAL-03`.
 
 Notas de la implementación:
-- **El código funciona con la base de datos sin migrar.** La migración `1_login_attempts` activa el límite de intentos de login; hasta aplicarla, el login funciona sin ese límite. Los pasos están en el [README](../../README.md#base-de-datos).
-- **Pendiente `ALM-04`** (registrar antes de subir y limpieza diaria): exige columnas nuevas, así que va después de migrar producción. Mitigado: si falla el registro, reintentar ya no sube el archivo otra vez. Cerrar la pestaña a mitad todavía puede dejar un huérfano.
+- Las migraciones se aplican solas al desplegar; ver el [README](../../README.md#base-de-datos).
+- **Pendiente `ALM-04`** (registrar antes de subir y limpieza diaria): sin empezar. Mitigado: si falla el registro, reintentar ya no sube el archivo otra vez. Cerrar la pestaña a mitad todavía puede dejar un huérfano.
 - **Pendiente de `ALM-05`**: `size_file` sigue siendo `Int`. Por eso el máximo es 2 GB y se avisa **antes** de subir.
 - Emails: no se modifican las cuentas existentes. El login ignora mayúsculas y prefiere la coincidencia exacta.
 - `X-Frame-Options` es `SAMEORIGIN`, no `DENY`, por las vistas previas en iframe. La CSP sigue en modo informe.

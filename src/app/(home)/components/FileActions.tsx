@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Download, ExternalLink, Eye, MoreVertical, Pencil, Share2, Trash2 } from 'lucide-react';
+import { Copy, Download, ExternalLink, Eye, FolderInput, MoreVertical, Pencil, Share2, Trash2 } from 'lucide-react';
 import {
   Button,
   DropdownMenu,
@@ -16,10 +16,11 @@ export interface FileHandlers {
   canEdit: boolean;
   onPreview: (file: FileItem) => void;
   onRename: (file: FileItem) => void;
+  onMove: (file: FileItem) => void;
   onDelete: (file: FileItem) => void;
 }
 
-export function FileActions({ file, canEdit, onPreview, onRename, onDelete }: { file: FileItem } & FileHandlers) {
+export function FileActions({ file, canEdit, onPreview, onRename, onMove, onDelete }: { file: FileItem } & FileHandlers) {
   const name = fullName(file);
   const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
 
@@ -66,6 +67,9 @@ export function FileActions({ file, canEdit, onPreview, onRename, onDelete }: { 
             <>
               <DropdownMenuItem onSelect={() => onRename(file)}>
                 <Pencil /> Renombrar
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onMove(file)}>
+                <FolderInput /> Mover a carpeta
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => onDelete(file)}>

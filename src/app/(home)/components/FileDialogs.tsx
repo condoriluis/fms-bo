@@ -14,7 +14,7 @@ import {
   Label,
 } from '@/components/ui';
 import { fetchJson, RequestError } from '@/lib/fetch-json';
-import { fullName, type FileItem } from '@/lib/files/types';
+import { fullName, TRASH_DAYS, type FileItem } from '@/lib/files/types';
 import { folderLabel } from '@/lib/labels';
 import { FileThumbnail } from './FileThumbnail';
 
@@ -27,7 +27,36 @@ const ErrorText = ({ id, children }: { id?: string; children: string }) => (
   <p id={id} role="alert" className="text-sm text-destructive">{children}</p>
 );
 
-export function DeleteFileDialog({ file, onClose, onDeleted }: DialogProps & { onDeleted: (file: FileItem) => void }) {
+interface DeleteDialogProps extends DialogProps {
+  onDeleted: (file: FileItem) => void;
+}
+
+export const DeleteFileDialog = (props: DeleteDialogProps) => (
+  <ConfirmDelete
+    {...props}
+    title={`¿Mover «${fullName(props.file)}» a la papelera?`}
+    description={`Dejará de aparecer en la lista. Podrás restaurarlo durante ${TRASH_DAYS} días; mientras tanto, su enlace seguirá funcionando.`}
+    url={`/api/archivos/${props.file.id_file}`}
+    label="Mover a la papelera"
+  />
+);
+
+export const DeleteForeverDialog = (props: DeleteDialogProps) => (
+  <ConfirmDelete
+    {...props}
+    title={`¿Eliminar «${fullName(props.file)}» definitivamente?`}
+    description={`Se borrará de ${folderLabel(props.file.name_folder_file)} y no se podrá recuperar. Los sitios que usen este enlace dejarán de mostrarlo.`}
+    url={`/api/archivos/${props.file.id_file}?definitivo=1`}
+    label="Eliminar"
+  />
+);
+
+function ConfirmDelete({ file, onClose, onDeleted, title, description, url, label }: DeleteDialogProps & {
+  title: string;
+  description: string;
+  url: string;
+  label: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,7 +64,7 @@ export function DeleteFileDialog({ file, onClose, onDeleted }: DialogProps & { o
     setBusy(true);
     setError(null);
     try {
-      await fetchJson(`/api/archivos/${file.id_file}`, { method: 'DELETE' }, 'No se pudo eliminar el archivo');
+      await fetchJson(url, { method: 'DELETE' }, 'No se pudo eliminar el archivo');
       onDeleted(file);
     } catch (reason) {
       // 404: otra persona ya lo eliminó, así que también se quita de la lista
@@ -49,11 +78,8 @@ export function DeleteFileDialog({ file, onClose, onDeleted }: DialogProps & { o
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent onCloseAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle className="pr-8 leading-snug break-words">¿Eliminar «{fullName(file)}»?</DialogTitle>
-          <DialogDescription>
-            Se borrará de {folderLabel(file.name_folder_file)} y no se podrá recuperar. Los sitios que usen este enlace
-            dejarán de mostrarlo.
-          </DialogDescription>
+          <DialogTitle className="pr-8 leading-snug break-words">{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <FileThumbnail file={file} size={480} fit="contain" className="h-32 rounded-md" iconClassName="size-10" />
         {error && <ErrorText>{error}</ErrorText>}
@@ -61,7 +87,7 @@ export function DeleteFileDialog({ file, onClose, onDeleted }: DialogProps & { o
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancelar</Button>
           <Button variant="destructive" onClick={confirm} disabled={busy}>
             {busy && <Loader2 className="animate-spin" />}
-            {busy ? 'Eliminando…' : 'Eliminar'}
+            {busy ? 'Un momento…' : label}
           </Button>
         </DialogFooter>
       </DialogContent>

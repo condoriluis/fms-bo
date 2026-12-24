@@ -13,6 +13,7 @@ export const PASSWORD = 'clave-de-prueba';
 export async function resetDatabase() {
   await db.$transaction([
     db.file.deleteMany(),
+    db.$executeRaw`TRUNCATE folders CASCADE`,
     db.user.deleteMany(),
     db.loginAttempt.deleteMany(),
   ]);

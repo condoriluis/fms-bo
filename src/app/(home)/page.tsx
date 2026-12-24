@@ -6,6 +6,7 @@ import { getDbErrorCode } from '@/lib/db';
 import { listFiles } from '@/lib/files/list';
 import { parseFilesQuery, toSearchParams } from '@/lib/files/query';
 import { hydrateVimeoThumbnails } from '@/lib/files/vimeo-thumbnails';
+import { listFolders } from '@/lib/folders/store';
 import { getAvailableProviders } from '@/lib/storage/providers';
 import { FilesClient } from './FilesClient';
 
@@ -21,8 +22,8 @@ async function load(searchParams: SearchParams) {
   const query = parseFilesQuery(params);
   try {
     const user = await getCurrentUser();
-    const page = await listFiles(query);
-    return { ok: true, user, page, search: toSearchParams(query).toString() } as const;
+    const [page, folders] = await Promise.all([listFiles(query), listFolders()]);
+    return { ok: true, user, page, folders, search: toSearchParams(query).toString() } as const;
   } catch (error) {
     console.error('[archivos]', error);
     return { ok: false, code: getDbErrorCode(error) } as const;
@@ -33,7 +34,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const result = await load(searchParams);
   if (!result.ok) return <DbUnavailable code={result.code} />;
 
-  const { user, page, search } = result;
+  const { user, page, folders, search } = result;
   after(() => hydrateVimeoThumbnails(page.items));
 
   return (
@@ -41,6 +42,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       <FilesClient
         initialPage={page}
         initialSearch={search}
+        initialFolders={folders}
         providers={getAvailableProviders()}
         isAdmin={user?.role === 'ADMIN'}
       />

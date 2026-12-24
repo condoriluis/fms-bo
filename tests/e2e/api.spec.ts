@@ -21,6 +21,11 @@ const WRITE_ROUTES: Array<[string, string]> = [
   ['POST', '/api/archivos'],
   ['PATCH', '/api/archivos'],
   ['DELETE', '/api/archivos/2147483647'],
+  ['DELETE', '/api/archivos/2147483647?definitivo=1'],
+  ['POST', '/api/archivos/2147483647/restaurar'],
+  ['POST', '/api/carpetas'],
+  ['PATCH', '/api/carpetas/2147483647'],
+  ['DELETE', '/api/carpetas/2147483647'],
   ['POST', '/api/storage/server'],
   ['POST', '/api/storage/s3'],
   ['POST', '/api/storage/cloudinary'],
@@ -43,7 +48,7 @@ test('permisos de cada ruta', async ({ baseURL }) => {
 
   for (const [method, path] of WRITE_ROUTES) {
     const status = async (ctx: APIRequestContext) =>
-      (await ctx.fetch(path, { method, data: method === 'DELETE' ? undefined : {} })).status();
+      (await ctx.fetch(path, { method, data: {} })).status();
     expect(await status(anonymous), `${method} ${path} sin sesión`).toBe(401);
     expect(await status(user), `${method} ${path} USER`).toBe(403);
     expect(await status(inactive), `${method} ${path} desactivado`).toBe(401);

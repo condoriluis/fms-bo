@@ -76,7 +76,7 @@ export function useFiles(initial: FilesPageData, initialSearch: string) {
   return {
     query,
     setQuery,
-    clearFilters: () => setQuery({ ...DEFAULT_QUERY, sort: query.sort }),
+    clearFilters: () => setQuery({ ...DEFAULT_QUERY, folderId: query.folderId, sort: query.sort }),
     items: data.items,
     total: data.total,
     hasMore: data.nextCursor !== null,

@@ -1,52 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { createUser, db, PASSWORD, resetDatabase } from './db';
-
-const FAKE = 'http://localhost:4100';
-const providerLog = async (): Promise<Array<{ method: string; path: string; publicId?: string }>> =>
-  (await fetch(`${FAKE}/log`)).json();
-
-const text = (name: string, content = 'hola') => ({
-  name, mimeType: 'text/plain', buffer: Buffer.from(content),
-});
-
-async function login(page: Page, email = 'admin@test.invalid') {
-  await page.goto('/login');
-  await page.fill('#email', email);
-  await page.fill('#password', PASSWORD);
-  await page.click('button[type=submit]');
-  await expect(page.getByRole('heading', { name: 'Archivos', level: 1 })).toBeVisible();
-}
-
-const s3 = (key: string) => `https://test-bucket.s3.us-east-1.amazonaws.com/uploads/${key}`;
-const seed = (names: string[], extra = {}) =>
-  db.file.createMany({
-    data: names.map((name, i) => ({
-      name_file: name, name_folder_file: 'AWS S3', extension_file: 'txt', type_file: 'text/plain',
-      size_file: 1000 + i, url_file: s3(`${i}.txt`),
-      date_created_file: new Date(Date.UTC(2026, 0, 20 - i, 15)), ...extra,
-    })),
-  });
-
-const rows = (page: Page) => page.locator('table tbody tr');
-const row = (page: Page, name: string) => rows(page).filter({ hasText: name });
-const uploads = (page: Page) => page.getByRole('dialog', { name: 'Subir archivos' });
-const queued = (page: Page, name: string) =>
-  uploads(page).getByRole('listitem').filter({ has: page.getByLabel(new RegExp(`(Nombre de|Quitar|Cancelar|Copiar enlace de|Subiendo) ${name}`)) });
-const menu = async (page: Page, name: string, action: string) => {
-  await page.getByRole('button', { name: new RegExp(`^Más acciones de ${name}`) }).click();
-  await page.getByRole('menuitem', { name: action }).click();
-};
-const choose = (page: Page, folder: string) => uploads(page).getByRole('radio', { name: folder }).click();
-
-async function expectAccessible(page: Page) {
-  // Las animaciones de entrada alteran el contraste medido
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html} ${n.failureSummary}`))).toEqual([]);
-}
+import { choose, expectAccessible, login, menu, providerLog, queued, row, rows, seed, text, uploads } from './helpers';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -148,11 +102,18 @@ test('subir, copiar enlaces, renombrar y borrar', async ({ page, context }) => {
   await page.reload();
 
   await menu(page, 'Acta 2026', 'Eliminar');
-  const dialog = page.getByRole('dialog', { name: '¿Eliminar «Acta 2026.txt»?' });
+  const dialog = page.getByRole('dialog', { name: '¿Mover «Acta 2026.txt» a la papelera?' });
   await expectAccessible(page);
-  await dialog.getByRole('button', { name: 'Eliminar' }).click();
+  await dialog.getByRole('button', { name: 'Mover a la papelera' }).click();
   await expect(row(page, 'Acta 2026')).toHaveCount(0);
   await expect(page.locator('[data-file-id]')).toBeFocused();
+  expect(await db.file.count({ where: { deleted_at: null } })).toBe(1);
+  expect((await providerLog()).filter((r) => r.method === 'DELETE')).toEqual([]);
+
+  await page.goto('/papelera');
+  await page.getByRole('button', { name: 'Eliminar definitivamente Acta 2026.txt' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Eliminar' }).click();
+  await expect(page.getByText('La papelera está vacía')).toBeVisible();
   expect(await db.file.count()).toBe(1);
   expect((await providerLog()).at(-1)).toMatchObject({
     method: 'DELETE',
@@ -235,9 +196,11 @@ test('si el proveedor no borra, el registro se conserva', async ({ page }) => {
   await seed(['video'], {
     name_folder_file: 'Cloudinary',
     url_file: 'https://res.cloudinary.com/test-cloud/video/upload/v1/files/falla.mp4',
+    deleted_at: new Date(),
   });
   await login(page);
-  await menu(page, 'video', 'Eliminar');
+  await page.goto('/papelera');
+  await page.getByRole('button', { name: /^Eliminar definitivamente video/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Eliminar' }).click();
   await expect(page.getByRole('dialog').getByText('No se pudo eliminar el archivo de Cloudinary')).toBeVisible();
   expect(await db.file.count()).toBe(1);

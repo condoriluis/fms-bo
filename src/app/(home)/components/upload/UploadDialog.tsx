@@ -103,9 +103,11 @@ interface UploadDialogProps {
   providers: ProviderOption[];
   state: UploadQueueState;
   onPick: () => void;
+  /** Carpeta donde aparecerán. */
+  folderName?: string;
 }
 
-export function UploadDialog({ open, onOpenChange, providers, state, onPick }: UploadDialogProps) {
+export function UploadDialog({ open, onOpenChange, providers, state, onPick, folderName }: UploadDialogProps) {
   const { queue, folder, uploading, pendingCount, readyCount } = state;
   const links = queue.flatMap((item) => item.url ?? []);
   const retrying = queue.some((item) => item.status === 'error');
@@ -114,7 +116,9 @@ export function UploadDialog({ open, onOpenChange, providers, state, onPick }: U
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[95dvh] flex-col gap-4 sm:max-w-xl" onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogTitle>Subir archivos</DialogTitle>
-        <DialogDescription className="sr-only">Elige archivos y dónde guardarlos</DialogDescription>
+        <DialogDescription className={folderName ? 'truncate' : 'sr-only'}>
+          {folderName ? `Aparecerán en la carpeta «${folderName}»` : 'Elige archivos y dónde guardarlos'}
+        </DialogDescription>
         <div className="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6">
           <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
             <Upload aria-hidden className="size-4 max-md:hidden" />

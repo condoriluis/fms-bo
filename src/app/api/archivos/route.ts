@@ -1,11 +1,15 @@
 import { after, NextResponse } from "next/server"
+import { Prisma } from "@prisma/client"
 import { db } from "@/lib/db"
 import { InvalidCursorError, listFiles, MAX_PAGE_SIZE, PAGE_SIZE } from "@/lib/files/list"
 import { parseFilesQuery } from "@/lib/files/query"
 import { hydrateVimeoThumbnails } from "@/lib/files/vimeo-thumbnails"
 import { requireUser } from "@/lib/auth-guard"
 import { parseBody } from "@/lib/api"
-import { createFileSchema, isProviderUrl, renameFileSchema } from "@/lib/validations/file"
+import { createFileSchema, isProviderUrl, updateFileSchema } from "@/lib/validations/file"
+
+const isMissingFolder = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003"
 
 // GET: una página de archivos (público)
 export async function GET(req: Request) {
@@ -47,7 +51,11 @@ export async function POST(req: Request) {
   }
 
   try {
-    const newFile = await db.file.create({ data: body })
+    const newFile = await db.file.create({ data: body }).catch((error: unknown) => {
+      // La carpeta se eliminó durante la subida: el archivo se guarda sin carpeta
+      if (!isMissingFolder(error)) throw error
+      return db.file.create({ data: { ...body, folder_id: null } })
+    })
     return NextResponse.json(newFile, { status: 201 })
   } catch (error) {
     console.error('[archivos]', error)
@@ -55,23 +63,30 @@ export async function POST(req: Request) {
   }
 }
 
-// PATCH: actualizar nombre archivo (solo admin)
+// PATCH: renombrar o mover de carpeta (solo admin)
 export async function PATCH(req: Request) {
   const guard = await requireUser('ADMIN')
   if (!guard.ok) return guard.response
 
-  const parsed = await parseBody(req, renameFileSchema)
+  const parsed = await parseBody(req, updateFileSchema)
   if (!parsed.ok) return parsed.response
-  const { id_file, name_file } = parsed.data
+  const { id_file, name_file, folder_id } = parsed.data
 
   try {
     // Se asigna aquí y no con @updatedAt: guardar la miniatura de Vimeo
     // también actualiza la fila y no debe cambiar la fecha
-    const date_updated_file = new Date()
-    const { count } = await db.file.updateMany({ where: { id_file }, data: { name_file, date_updated_file } })
+    // Mover no cambia la fecha: el archivo es el mismo
+    const date_updated_file = name_file === undefined ? undefined : new Date()
+    const { count } = await db.file.updateMany({
+      where: { id_file, deleted_at: null },
+      data: { name_file, folder_id, date_updated_file },
+    })
     if (!count) return NextResponse.json({ error: "El archivo ya no existe" }, { status: 404 })
     return NextResponse.json({ ok: true, date_updated_file })
   } catch (error) {
+    if (isMissingFolder(error)) {
+      return NextResponse.json({ error: "La carpeta ya no existe" }, { status: 400 })
+    }
     console.error('[archivos]', error)
     return NextResponse.json({ error: "Error al actualizar" }, { status: 500 })
   }
